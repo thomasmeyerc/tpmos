@@ -7,7 +7,7 @@ import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
 import { inbox, isOpen, pathOf, todayBuckets } from './lib/tree';
 import type { MenuView } from './lib/settings';
-import { go, openItem, setScope, store, useData, useSettings, useSync, useUi, type View } from './state';
+import { go, goToSync, openItem, setScope, store, useData, useSettings, useSync, useUi, type View } from './state';
 import { About } from './views/About';
 import { Inbox } from './views/Inbox';
 import { Notes } from './views/Notes';
@@ -89,7 +89,7 @@ function Welcome() {
         onAdd={(title) => store.createItem({ title, parentId: null, kind: 'goal', status: 'active' })}
       />
       {syncConfigured && !sync.email && (
-        <button type="button" className="link" onClick={() => go('settings')}>
+        <button type="button" className="link" onClick={goToSync}>
           Already using TPMos on another device? Sign in to bring your data here
         </button>
       )}
@@ -232,7 +232,11 @@ export function App() {
           <Icon name="info" />
           <span>How it works</span>
         </button>
-        <button type="button" className={`navbtn${ui.view === 'settings' ? ' is-on' : ''}`} onClick={() => go('settings')}>
+        <button
+          type="button"
+          className={`navbtn${ui.view === 'settings' ? ' is-on' : ''}`}
+          onClick={() => (syncConfigured && !sync.email ? goToSync() : go('settings'))}
+        >
           <span className={`syncdot syncdot-${status.tone}`} aria-hidden="true" />
           <span>{status.text}</span>
           <Icon name="settings" size={16} />
@@ -249,7 +253,12 @@ export function App() {
           <button type="button" className="topbar-btn" onClick={() => go('about')} aria-label="How the pyramid works">
             <Icon name="info" size={22} />
           </button>
-          <button type="button" className="topbar-btn" onClick={() => go('settings')} aria-label={`${status.text}. Open settings`}>
+          <button
+            type="button"
+            className="topbar-btn"
+            onClick={() => (syncConfigured && !sync.email ? goToSync() : go('settings'))}
+            aria-label={`${status.text}. Open settings`}
+          >
             <span className={`syncdot syncdot-${status.tone}`} aria-hidden="true" />
             <Icon name="settings" size={22} />
           </button>

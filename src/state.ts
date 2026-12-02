@@ -106,6 +106,18 @@ export function useUi() {
 }
 
 export const go = (view: View) => setUi({ view });
+
+/** Set when Settings should open at the sync form; Settings reads and clears it. */
+let syncWanted = false;
+export const goToSync = () => {
+  syncWanted = true;
+  setUi({ view: 'settings' });
+};
+export const takeSyncWanted = () => {
+  const w = syncWanted;
+  syncWanted = false;
+  return w;
+};
 export const openItem = (id: string | null) => setUi({ selectedId: id });
 export const setScope = (scopeId: string | null) => setUi({ scopeId });
 export const setPyramidMode = (pyramidMode: Ui['pyramidMode']) => setUi({ pyramidMode });

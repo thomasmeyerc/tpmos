@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, KindIcon } from '../components/bits';
 import { formatTime, relativeDate, toDay } from '../lib/dates';
 import {
@@ -12,7 +12,7 @@ import {
 } from '../lib/settings';
 import { KINDS } from '../lib/types';
 import { signIn, signOut, syncConfigured, syncNow } from '../lib/sync';
-import { store, useData, useSettings, useSync } from '../state';
+import { store, takeSyncWanted, useData, useSettings, useSync } from '../state';
 import { ViewHead } from './ViewHead';
 
 declare const __APP_VERSION__: string;
@@ -302,11 +302,26 @@ function MenuEditor({ s }: { s: Prefs }) {
 export function Settings() {
   const s = useSettings();
   const [confirmReset, setConfirmReset] = useState(false);
+  const syncRef = useRef<HTMLElement>(null);
+
+  // Opened from "Sign in to sync": show the form with the cursor in the email field.
+  useEffect(() => {
+    if (!takeSyncWanted()) return;
+    syncRef.current?.scrollIntoView({ block: 'start' });
+    syncRef.current?.querySelector<HTMLInputElement>('input[type="email"]')?.focus();
+  }, []);
   const set = updateSettings;
 
   return (
     <div className="view settings">
       <ViewHead title="Settings" focus={false} summary="Changes apply at once and are kept on this device." />
+
+      <section className="section" id="sync" ref={syncRef}>
+        <h2 className="section-title">Sync between devices</h2>
+        <div className="sheet pad">
+          <SyncPanel />
+        </div>
+      </section>
 
       <Group title="Appearance">
         <Row label="Theme">
@@ -511,12 +526,6 @@ export function Settings() {
         </Row>
       </Group>
 
-      <section className="section">
-        <h2 className="section-title">Sync between devices</h2>
-        <div className="sheet pad">
-          <SyncPanel />
-        </div>
-      </section>
       <section className="section">
         <h2 className="section-title">Backup</h2>
         <div className="sheet pad">
