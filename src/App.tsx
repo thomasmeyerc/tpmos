@@ -3,6 +3,7 @@ import { JumpDialog, openJump } from './components/Location';
 import { Popover } from './components/Menus';
 import { Icon, KindIcon, QuickAdd } from './components/bits';
 import { Detail } from './components/Detail';
+import { PullToRefresh } from './components/PullToRefresh';
 import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
 import { inbox, isOpen, pathOf, todayBuckets } from './lib/tree';
@@ -245,6 +246,7 @@ export function App() {
       </nav>
 
       <main className="main">
+        <PullToRefresh scroller=".main" />
         <div className="topbar">
           <Brand />
           <span className="spacer" />
