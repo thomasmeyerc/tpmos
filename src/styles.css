@@ -4606,3 +4606,46 @@ button.bead::after {
     transition: none !important;
   }
 }
+
+/* ---------- pull to reload ---------- */
+
+.ptr {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 4px);
+  left: 50%;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18), inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+
+.ptr.is-ready,
+.ptr.is-busy {
+  color: var(--now-ink);
+}
+
+.ptr-icon {
+  display: grid;
+}
+
+.ptr.is-busy .ptr-icon {
+  animation: ptr-spin 0.8s linear infinite;
+}
+
+@keyframes ptr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ptr.is-busy .ptr-icon {
+    animation: none;
+  }
+}
