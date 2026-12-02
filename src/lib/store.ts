@@ -1,0 +1,500 @@
+import { dayOf, today } from './dates';
+import { MemoryPersistence, type Persistence, type Rows } from './db';
+import { newBlock } from './notes';
+import {
+  buildIndex,
+  childrenOf,
+  defaultChildKind,
+  descendants,
+  isUnder,
+  nextSort,
+  rollForward,
+  type Index,
+} from './tree';
+import type { Item, Kind, LogEntry, LogKind, Note, Status } from './types';
+
+export interface Snapshot {
+  items: Map<string, Item>;
+  logs: Map<string, LogEntry>;
+  notes: Map<string, Note>;
+  ix: Index;
+  ready: boolean;
+  /** True when the browser refused storage, so nothing survives closing the app. */
+  volatile: boolean;
+  version: number;
+}
+
+export interface Backup {
+  app: 'work-os';
+  exportedAt: string;
+  items: Item[];
+  logs: LogEntry[];
+  notes?: Note[];
+}
+
+type Synced = { id: string; updatedAt: string };
+
+export function uuid(): string {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () =>
+    Math.floor(Math.random() * 16).toString(16),
+  );
+}
+
+export class Store {
+  items = new Map<string, Item>();
+  logs = new Map<string, LogEntry>();
+  notes = new Map<string, Note>();
+  ix: Index = buildIndex([]);
+  dirtyItems = new Set<string>();
+  dirtyLogs = new Set<string>();
+  dirtyNotes = new Set<string>();
+  meta: Record<string, unknown> = {};
+  /** Called after every local edit so sync can schedule a push. */
+  onLocalChange: (() => void) | null = null;
+
+  private ready = false;
+  private volatile = false;
+  private version = 0;
+  private listeners = new Set<() => void>();
+  private snap: Snapshot;
+
+  constructor(
+    private persistence: Persistence,
+    private clock: () => Date = () => new Date(),
+  ) {
+    this.snap = this.makeSnapshot();
+  }
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  getSnapshot = () => this.snap;
+
+  async init() {
+    let loaded;
+    try {
+      loaded = await this.persistence.loadAll();
+    } catch {
+      this.persistence = new MemoryPersistence();
+      loaded = await this.persistence.loadAll();
+    }
+    this.volatile = !this.persistence.durable;
+    for (const i of loaded.items) this.items.set(i.id, i);
+    for (const l of loaded.logs) this.logs.set(l.id, l);
+    for (const n of loaded.notes ?? []) this.notes.set(n.id, n);
+    this.meta = loaded.meta;
+    const dirty = (this.meta.dirty ?? {}) as { items?: string[]; logs?: string[]; notes?: string[] };
+    this.dirtyItems = new Set(dirty.items ?? []);
+    this.dirtyLogs = new Set(dirty.logs ?? []);
+    this.dirtyNotes = new Set(dirty.notes ?? []);
+    this.ready = true;
+    this.publish();
+  }
+
+  /* ---------- items ---------- */
+
+  createItem(input: Partial<Item> & { title: string; parentId: string | null }): Item {
+    const parent = input.parentId ? this.ix.byId.get(input.parentId) ?? null : null;
+    const stamp = this.clock().toISOString();
+    const item: Item = {
+      id: uuid(),
+      kind: defaultChildKind(parent),
+      notes: '',
+      status: 'todo',
+      start: null,
+      end: null,
+      planned: null,
+      repeat: null,
+      pinned: false,
+      sort: nextSort(this.ix, input.parentId),
+      createdAt: stamp,
+      updatedAt: stamp,
+      completedAt: null,
+      deleted: false,
+      ...input,
+      title: input.title.trim(),
+    };
+    this.commit({ items: [item] });
+    return item;
+  }
+
+  updateItem(id: string, patch: Partial<Item>) {
+    const cur = this.items.get(id);
+    if (!cur) return;
+    this.commit({ items: [this.touch(cur, patch)] });
+  }
+
+  /**
+   * Changes what level an item is on. A task cannot hold other items, and a top goal stays a
+   * goal (anything else at the top level is the inbox). Returns false when refused.
+   */
+  setKind(id: string, kind: Kind): boolean {
+    const cur = this.ix.byId.get(id);
+    if (!cur || cur.kind === kind || kindBlocked(this.ix, cur, kind)) return false;
+    this.commit({ items: [this.touch(cur, { kind })] });
+    return true;
+  }
+
+  /** Switches an item between having dates and running on without an end. */
+  setOngoing(id: string, ongoing: boolean) {
+    const cur = this.items.get(id);
+    if (!cur || !!cur.ongoing === ongoing) return;
+    // An ongoing item has no status of its own; it is stored as running so nothing treats it as
+    // finished, dropped or blocked. Switching back starts it as not started.
+    const patch: Partial<Item> = ongoing
+      ? { ongoing, repeat: null, status: 'active', completedAt: null }
+      : { ongoing, status: 'todo' };
+    this.commit({ items: [this.touch(cur, patch)] });
+  }
+
+  /**
+   * Records how an ongoing item is going. Each day keeps one rating in the log, so changing
+   * your mind the same day replaces it instead of adding another.
+   */
+  rate(id: string, rating: number) {
+    const cur = this.items.get(id);
+    if (!cur || rating < 1 || rating > 5) return;
+    const stamp = this.clock().toISOString();
+    const day = dayOf(stamp);
+    const sameDay = [...this.logs.values()].find(
+      (l) => !l.deleted && l.itemId === id && l.kind === 'rating' && dayOf(l.at) === day,
+    );
+    const log: LogEntry = sameDay
+      ? { ...sameDay, text: String(rating), at: stamp, updatedAt: this.nextStamp(sameDay.updatedAt) }
+      : { id: uuid(), itemId: id, kind: 'rating', text: String(rating), at: stamp, updatedAt: stamp, deleted: false };
+    this.commit({ items: [this.touch(cur, { rating, ratedAt: stamp })], logs: [log] });
+  }
+
+  /**
+   * Changing status keeps the completion time honest. Finishing a repeating task records the
+   * completion in its log and moves the task to its next occurrence instead of closing it.
+   */
+  setStatus(id: string, status: Status) {
+    const cur = this.items.get(id);
+    if (!cur || cur.status === status || cur.ongoing) return;
+    const stamp = this.clock().toISOString();
+    if (status === 'done' && cur.repeat) {
+      const log: LogEntry = {
+        id: uuid(),
+        itemId: id,
+        kind: 'done',
+        text: 'Done',
+        at: stamp,
+        updatedAt: stamp,
+        deleted: false,
+      };
+      this.commit({ items: [this.touch(cur, { ...rollForward(cur, today()), status: 'todo' })], logs: [log] });
+      return;
+    }
+    this.commit({ items: [this.touch(cur, { status, completedAt: status === 'done' ? stamp : null })] });
+  }
+
+  toggleDone(id: string) {
+    const cur = this.items.get(id);
+    if (cur) this.setStatus(id, cur.status === 'done' ? 'todo' : 'done');
+  }
+
+  /** Deletes the item and everything below it. */
+  deleteItem(id: string) {
+    const cur = this.ix.byId.get(id);
+    if (!cur) return;
+    const doomed = [cur, ...descendants(this.ix, id)];
+    this.commit({ items: doomed.map((d) => this.touch(d, { deleted: true })) });
+  }
+
+  /** Files an item under a new parent (null = top level). Refuses to create a loop. */
+  moveItem(id: string, parentId: string | null): boolean {
+    const cur = this.ix.byId.get(id);
+    if (!cur) return false;
+    if (parentId) {
+      const target = this.ix.byId.get(parentId);
+      if (!target || target.kind === 'task' || isUnder(this.ix, target, id)) return false;
+    }
+    this.commit({ items: [this.touch(cur, { parentId, sort: nextSort(this.ix, parentId) })] });
+    return true;
+  }
+
+  /**
+   * Puts an item at a given position under a parent, as drag and drop does. `index` counts the
+   * new siblings without the item itself. Returns false when the move is not allowed.
+   */
+  placeItem(id: string, parentId: string | null, index: number): boolean {
+    const cur = this.ix.byId.get(id);
+    if (!cur || placeBlocked(this.ix, cur, parentId)) return false;
+    const sibs = childrenOf(this.ix, parentId).filter((s) => s.id !== id);
+    const at = Math.max(0, Math.min(index, sibs.length));
+    const order = [...sibs.slice(0, at), cur, ...sibs.slice(at)];
+    const changed: Item[] = [];
+    order.forEach((s, i) => {
+      if (s.id === id) {
+        if (s.sort !== i || (cur.parentId ?? null) !== parentId) changed.push(this.touch(s, { parentId, sort: i }));
+      } else if (s.sort !== i) changed.push(this.touch(s, { sort: i }));
+    });
+    this.commit({ items: changed });
+    return true;
+  }
+
+  /** Moves an item one place up (-1) or down (+1) among its siblings. */
+  reorder(id: string, dir: -1 | 1) {
+    const cur = this.ix.byId.get(id);
+    if (!cur) return;
+    const key = cur.parentId && this.ix.byId.has(cur.parentId) ? cur.parentId : null;
+    const sibs = [...childrenOf(this.ix, key)];
+    const from = sibs.findIndex((s) => s.id === id);
+    const to = from + dir;
+    if (from < 0 || to < 0 || to >= sibs.length) return;
+    [sibs[from], sibs[to]] = [sibs[to], sibs[from]];
+    const changed = sibs
+      .map((s, i) => (s.sort === i ? null : this.touch(s, { sort: i })))
+      .filter((s): s is Item => s !== null);
+    this.commit({ items: changed });
+  }
+
+  /* ---------- logs ---------- */
+
+  addLog(itemId: string, text: string, kind: LogKind = 'note'): LogEntry | null {
+    const clean = text.trim();
+    if (!clean || !this.items.has(itemId)) return null;
+    const stamp = this.clock().toISOString();
+    const log: LogEntry = { id: uuid(), itemId, kind, text: clean, at: stamp, updatedAt: stamp, deleted: false };
+    this.commit({ logs: [log] });
+    return log;
+  }
+
+  deleteLog(id: string) {
+    const cur = this.logs.get(id);
+    if (!cur) return;
+    this.commit({ logs: [{ ...cur, deleted: true, updatedAt: this.nextStamp(cur.updatedAt) }] });
+  }
+
+  /* ---------- notes ---------- */
+
+  createNote(title = ''): Note {
+    const stamp = this.clock().toISOString();
+    const note: Note = { id: uuid(), title, blocks: [newBlock()], createdAt: stamp, updatedAt: stamp, deleted: false };
+    this.commit({ notes: [note] });
+    return note;
+  }
+
+  updateNote(id: string, patch: Partial<Pick<Note, 'title' | 'blocks'>>) {
+    const cur = this.notes.get(id);
+    if (!cur || cur.deleted) return;
+    this.commit({ notes: [{ ...cur, ...patch, id, updatedAt: this.nextStamp(cur.updatedAt) }] });
+  }
+
+  deleteNote(id: string) {
+    const cur = this.notes.get(id);
+    if (!cur) return;
+    this.commit({ notes: [{ ...cur, deleted: true, updatedAt: this.nextStamp(cur.updatedAt) }] });
+  }
+
+  /** A first pyramid to edit, so the app does not open empty. */
+  seedStarter() {
+    const stamp = this.clock().toISOString();
+    const make = (n: number, parent: number | null, kind: Kind, title: string, sort: number, pinned = false): Item => ({
+      id: starterId(n),
+      parentId: parent === null ? null : starterId(parent),
+      kind,
+      title,
+      notes: '',
+      status: 'active',
+      start: null,
+      end: null,
+      planned: null,
+      repeat: null,
+      pinned,
+      sort,
+      createdAt: stamp,
+      updatedAt: stamp,
+      completedAt: null,
+      deleted: false,
+    });
+    const rows = [
+      make(1, null, 'goal', 'Happy life', 0),
+      make(2, 1, 'area', 'Health', 0),
+      make(3, 1, 'area', 'Wealth', 1),
+      make(4, 1, 'area', 'Happiness', 2),
+      make(5, 3, 'goal', 'Career development', 0),
+      make(6, 3, 'goal', 'Job search', 1),
+      make(7, 3, 'goal', 'Current job', 2, true),
+    ].filter((r) => !this.items.has(r.id));
+    this.commit({ items: rows });
+  }
+
+  /* ---------- backup ---------- */
+
+  exportData(): Backup {
+    return {
+      app: 'work-os',
+      exportedAt: this.clock().toISOString(),
+      items: [...this.items.values()],
+      logs: [...this.logs.values()],
+      notes: [...this.notes.values()],
+    };
+  }
+
+  /** Merges a backup into the current data. For each row the newer version wins. */
+  importData(backup: Backup): number {
+    if (backup?.app !== 'work-os' || !Array.isArray(backup.items)) throw new Error('This is not a TPMos backup file.');
+    const items = backup.items.filter((r) => newer(r, this.items.get(r.id)));
+    const logs = (backup.logs ?? []).filter((r) => newer(r, this.logs.get(r.id)));
+    const notes = (backup.notes ?? []).filter((r) => newer(r, this.notes.get(r.id)));
+    this.commit({ items, logs, notes });
+    return items.length + logs.length + notes.length;
+  }
+
+  /* ---------- sync support ---------- */
+
+  /**
+   * Takes rows from the server. A remote row replaces the local one unless the local one is
+   * newer; a local row that is at least matched by the server no longer needs pushing.
+   */
+  applyRemote(rows: Rows) {
+    this.commit(
+      {
+        items: (rows.items ?? []).filter((r) => this.settle(r, this.items.get(r.id), this.dirtyItems)),
+        logs: (rows.logs ?? []).filter((r) => this.settle(r, this.logs.get(r.id), this.dirtyLogs)),
+        notes: (rows.notes ?? []).filter((r) => this.settle(r, this.notes.get(r.id), this.dirtyNotes)),
+      },
+      true,
+    );
+  }
+
+  private settle<T extends Synced>(remote: T, local: T | undefined, dirty: Set<string>) {
+    if (local && local.updatedAt > remote.updatedAt) {
+      dirty.add(remote.id);
+      return false;
+    }
+    dirty.delete(remote.id);
+    return !local || remote.updatedAt > local.updatedAt;
+  }
+
+  /** Marks rows as safely on the server, unless they were edited again while the push ran. */
+  clearDirty(sent: { items?: Synced[]; logs?: Synced[]; notes?: Synced[] }) {
+    for (const r of sent.items ?? []) if (this.items.get(r.id)?.updatedAt === r.updatedAt) this.dirtyItems.delete(r.id);
+    for (const r of sent.logs ?? []) if (this.logs.get(r.id)?.updatedAt === r.updatedAt) this.dirtyLogs.delete(r.id);
+    for (const r of sent.notes ?? []) if (this.notes.get(r.id)?.updatedAt === r.updatedAt) this.dirtyNotes.delete(r.id);
+    this.saveDirty();
+    this.publish(false);
+  }
+
+  setMeta(key: string, value: unknown) {
+    this.meta[key] = value;
+    void this.persistence.setMeta(key, value);
+  }
+
+  pendingCount() {
+    return this.dirtyItems.size + this.dirtyLogs.size + this.dirtyNotes.size;
+  }
+
+  /* ---------- internals ---------- */
+
+  private nextStamp(prev: string): string {
+    const now = this.clock().toISOString();
+    return now > prev ? now : new Date(new Date(prev).getTime() + 1).toISOString();
+  }
+
+  private touch(cur: Item, patch: Partial<Item>): Item {
+    return { ...cur, ...patch, id: cur.id, updatedAt: this.nextStamp(cur.updatedAt) };
+  }
+
+  private commit(rows: Rows, remote = false) {
+    const items = rows.items ?? [];
+    const logs = rows.logs ?? [];
+    const notes = rows.notes ?? [];
+    if (!items.length && !logs.length && !notes.length) {
+      if (remote) {
+        this.saveDirty();
+        this.publish(false);
+      }
+      return;
+    }
+    // Each changed collection becomes a new Map, so screens that remember what they last drew
+    // (React's memo) see that something changed. Without this, a new note never appeared.
+    if (items.length) this.items = new Map(this.items);
+    if (logs.length) this.logs = new Map(this.logs);
+    if (notes.length) this.notes = new Map(this.notes);
+    for (const i of items) {
+      this.items.set(i.id, i);
+      if (!remote) this.dirtyItems.add(i.id);
+    }
+    for (const l of logs) {
+      this.logs.set(l.id, l);
+      if (!remote) this.dirtyLogs.add(l.id);
+    }
+    for (const n of notes) {
+      this.notes.set(n.id, n);
+      if (!remote) this.dirtyNotes.add(n.id);
+    }
+    void this.persistence.put({ items, logs, notes });
+    this.saveDirty();
+    this.publish(items.length > 0);
+    if (!remote) this.onLocalChange?.();
+  }
+
+  private saveDirty() {
+    void this.persistence.setMeta('dirty', {
+      items: [...this.dirtyItems],
+      logs: [...this.dirtyLogs],
+      notes: [...this.dirtyNotes],
+    });
+  }
+
+  private makeSnapshot(): Snapshot {
+    return {
+      items: this.items,
+      logs: this.logs,
+      notes: this.notes,
+      ix: this.ix,
+      ready: this.ready,
+      volatile: this.volatile,
+      version: this.version,
+    };
+  }
+
+  /** Typing in a note does not need the pyramid index rebuilt, so that only happens when items change. */
+  private publish(itemsChanged = true) {
+    if (itemsChanged) this.ix = buildIndex(this.items.values());
+    this.version++;
+    this.snap = this.makeSnapshot();
+    for (const fn of this.listeners) fn();
+  }
+}
+
+/** Why an item cannot be placed under this parent (null = top level), or null when it can. */
+export function placeBlocked(ix: Index, item: Item, parentId: string | null): string | null {
+  if (parentId === null) return item.kind === 'goal' ? null : 'Only goals can sit at the top of the pyramid.';
+  if (parentId === item.id) return 'An item cannot go inside itself.';
+  const target = ix.byId.get(parentId);
+  if (!target) return 'That place no longer exists.';
+  if (target.kind === 'task') return 'A task cannot hold other items.';
+  if (isUnder(ix, target, item.id)) return 'An item cannot go inside something that is below it.';
+  return null;
+}
+
+/** Why an item cannot become this kind, or null when it can. */
+export function kindBlocked(ix: Index, item: Item, kind: Kind): string | null {
+  if (kind === item.kind) return null;
+  if (kind === 'task' && childrenOf(ix, item.id).length > 0) return 'It has items below it, and a task cannot hold any.';
+  if (item.kind === 'goal' && item.parentId === null) return 'A top goal stays a goal. Move it under another item first.';
+  return null;
+}
+
+function newer<T extends { updatedAt: string }>(incoming: T, existing: T | undefined) {
+  return !existing || incoming.updatedAt > existing.updatedAt;
+}
+
+/** Fixed ids, so starting from the starter pyramid on two devices merges instead of duplicating. */
+function starterId(n: number): string {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+}
+
+/** Log entries for one item, newest first. */
+export function logsFor(logs: Map<string, LogEntry>, itemId: string): LogEntry[] {
+  const out: LogEntry[] = [];
+  for (const l of logs.values()) if (!l.deleted && l.itemId === itemId) out.push(l);
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}

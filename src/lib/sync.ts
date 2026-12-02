@@ -1,0 +1,178 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Store } from './store';
+import {
+  itemFromRow,
+  itemToRow,
+  logFromRow,
+  logToRow,
+  noteFromRow,
+  noteToRow,
+  syncOnce,
+  type ItemRow,
+  type LogRow,
+  type NoteRow,
+  type Remote,
+} from './syncCore';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+/** False until the app has been built with the address and key of a sync database. */
+export const syncConfigured = Boolean(url && key);
+
+export type SyncPhase = 'off' | 'signed-out' | 'idle' | 'syncing' | 'offline' | 'error';
+
+export interface SyncState {
+  phase: SyncPhase;
+  email: string | null;
+  lastSync: string | null;
+  error: string | null;
+}
+
+let state: SyncState = { phase: syncConfigured ? 'signed-out' : 'off', email: null, lastSync: null, error: null };
+const listeners = new Set<() => void>();
+const set = (patch: Partial<SyncState>) => {
+  state = { ...state, ...patch };
+  for (const fn of listeners) fn();
+};
+
+export const subscribeSync = (fn: () => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+export const getSyncState = () => state;
+
+let client: SupabaseClient | null = null;
+let store: Store | null = null;
+let running = false;
+let again = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const PAGE = 1000;
+/** Re-read a little before the cursor, so a write that was still committing is not missed. */
+const OVERLAP_MS = 60_000;
+
+async function pullTable<R extends { server_at?: string }>(table: string, cursor: string | null) {
+  const since = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
+  const rows: R[] = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = client!.from(table).select('*').order('server_at').order('id').range(from, from + PAGE - 1);
+    if (since) q = q.gt('server_at', since);
+    const { data, error } = await q;
+    if (error) throw error;
+    rows.push(...(data as R[]));
+    if (!data || data.length < PAGE) break;
+  }
+  let next = cursor;
+  for (const r of rows) {
+    if (r.server_at && (!next || Date.parse(r.server_at) > Date.parse(next))) next = r.server_at;
+  }
+  return { rows, cursor: next };
+}
+
+async function pushTable(table: string, rows: object[]) {
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await client!.from(table).upsert(rows.slice(i, i + 500), { onConflict: 'id' });
+    if (error) throw error;
+  }
+}
+
+const remote: Remote = {
+  async pullItems(cursor) {
+    const r = await pullTable<ItemRow>('items', cursor);
+    return { rows: r.rows.map(itemFromRow), cursor: r.cursor };
+  },
+  async pullLogs(cursor) {
+    const r = await pullTable<LogRow>('log_entries', cursor);
+    return { rows: r.rows.map(logFromRow), cursor: r.cursor };
+  },
+  async pullNotes(cursor) {
+    const r = await pullTable<NoteRow>('notes', cursor);
+    return { rows: r.rows.map(noteFromRow), cursor: r.cursor };
+  },
+  pushItems: (rows) => pushTable('items', rows.map(itemToRow)),
+  pushLogs: (rows) => pushTable('log_entries', rows.map(logToRow)),
+  pushNotes: (rows) => pushTable('notes', rows.map(noteToRow)),
+};
+
+export async function syncNow(): Promise<void> {
+  if (!client || !store || !state.email) return;
+  if (running) {
+    again = true;
+    return;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    set({ phase: 'offline' });
+    return;
+  }
+  running = true;
+  set({ phase: 'syncing', error: null });
+  try {
+    await syncOnce(store, remote);
+    set({ phase: 'idle', lastSync: new Date().toISOString() });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
+    const offline = /fetch|network|load failed/i.test(message);
+    set(offline ? { phase: 'offline' } : { phase: 'error', error: message });
+  } finally {
+    running = false;
+    if (again) {
+      again = false;
+      void syncNow();
+    }
+  }
+}
+
+function soon(ms = 1500) {
+  clearTimeout(timer);
+  timer = setTimeout(() => void syncNow(), ms);
+}
+
+export async function initSync(s: Store) {
+  store = s;
+  if (!syncConfigured) return;
+  client = createClient(url!, key!);
+  store.onLocalChange = () => soon();
+
+  client.auth.onAuthStateChange((_event, session) => {
+    const email = session?.user.email ?? null;
+    const changed = email !== state.email;
+    set({ email, phase: email ? (state.phase === 'signed-out' ? 'idle' : state.phase) : 'signed-out' });
+    if (email && changed) {
+      soon(0);
+      listenForRemoteChanges();
+    }
+  });
+
+  window.addEventListener('online', () => soon(0));
+  window.addEventListener('offline', () => state.email && set({ phase: 'offline' }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') soon(0);
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void syncNow();
+  }, 60_000);
+}
+
+let listening = false;
+/** The other device's edits arrive within a second or two instead of at the next check. */
+function listenForRemoteChanges() {
+  if (listening || !client) return;
+  listening = true;
+  client
+    .channel('work-os')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, () => soon(400))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'log_entries' }, () => soon(400))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, () => soon(400))
+    .subscribe();
+}
+
+export async function signIn(email: string, password: string): Promise<string | null> {
+  if (!client) return 'Sync is not set up in this build.';
+  const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+  return error ? error.message : null;
+}
+
+export async function signOut() {
+  await client?.auth.signOut();
+}

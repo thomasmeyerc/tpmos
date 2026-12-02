@@ -1,0 +1,132 @@
+export type Kind = 'goal' | 'area' | 'objective' | 'initiative' | 'task';
+export type Status = 'todo' | 'active' | 'blocked' | 'done' | 'dropped';
+export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
+
+/** A day without a time, as YYYY-MM-DD in the device's local calendar. */
+export type Day = string;
+
+export interface Item {
+  id: string;
+  /** null = top of the pyramid (kind 'goal') or the inbox (anything else). */
+  parentId: string | null;
+  kind: Kind;
+  title: string;
+  notes: string;
+  status: Status;
+  start: Day | null;
+  end: Day | null;
+  /** The day I intend to work on it. Drives the Today view. */
+  planned: Day | null;
+  repeat: Repeat | null;
+  /** Shown as a focus shortcut. */
+  pinned: boolean;
+  /** Runs without an end (a habit, a standard to keep), so it is rated rather than ticked off. */
+  ongoing?: boolean;
+  /** How an ongoing item is going, 1 (struggling) to 5 (excellent). */
+  rating?: number | null;
+  ratedAt?: string | null;
+  sort: number;
+  createdAt: string;
+  /** Client clock, ISO UTC. The newest write wins when two devices disagree. */
+  updatedAt: string;
+  completedAt: string | null;
+  deleted: boolean;
+}
+
+export type LogKind = 'note' | 'done' | 'review' | 'rating';
+
+export interface LogEntry {
+  id: string;
+  itemId: string;
+  kind: LogKind;
+  text: string;
+  at: string;
+  updatedAt: string;
+  deleted: boolean;
+}
+
+export const KINDS: Kind[] = ['goal', 'area', 'objective', 'initiative', 'task'];
+
+export const KIND_LABEL: Record<Kind, string> = {
+  goal: 'Goal',
+  area: 'Area',
+  objective: 'Objective',
+  initiative: 'Initiative',
+  task: 'Task',
+};
+
+export const STATUSES: Status[] = ['todo', 'active', 'blocked', 'done', 'dropped'];
+
+export const STATUS_LABEL: Record<Status, string> = {
+  todo: 'Not started',
+  active: 'In progress',
+  blocked: 'Blocked',
+  done: 'Done',
+  dropped: 'Dropped',
+};
+
+export const REPEAT_LABEL: Record<Repeat, string> = {
+  daily: 'Every day',
+  weekdays: 'Every weekday',
+  weekly: 'Every week',
+  monthly: 'Every month',
+};
+
+/** Higher levels have a lower number. */
+export const RANK: Record<Kind, number> = { goal: 0, area: 1, objective: 2, initiative: 3, task: 4 };
+
+export const KIND_HINT: Record<Kind, string> = {
+  goal: 'An outcome you want',
+  area: 'A lasting part of life',
+  objective: 'A result that shows progress',
+  initiative: 'A project with a start and an end',
+  task: 'One action you can tick off',
+};
+
+/**
+ * What can be created under an item: everything of a lower rank. Areas may also hold goals,
+ * because an area of life (Wealth) can have aims of its own (Current job) with objectives below.
+ */
+export function childKinds(kind: Kind): Kind[] {
+  if (kind === 'task') return [];
+  const lower = KINDS.filter((k) => RANK[k] > RANK[kind]);
+  return kind === 'area' ? ['goal', ...lower] : lower;
+}
+
+/** The kinds of item a new item of this kind can be placed under. */
+export function parentKinds(kind: Kind): Kind[] {
+  return KINDS.filter((k) => childKinds(k).includes(kind));
+}
+
+export type BlockType = 'p' | 'h' | 'bullet' | 'number' | 'check';
+
+/** One line of a note. */
+export interface NoteBlock {
+  id: string;
+  type: BlockType;
+  text: string;
+  /** List nesting, 0 to 3. */
+  indent: number;
+  checked: boolean;
+  /** The pyramid item this line was turned into. */
+  itemId: string | null;
+}
+
+export interface Note {
+  id: string;
+  title: string;
+  blocks: NoteBlock[];
+  createdAt: string;
+  updatedAt: string;
+  deleted: boolean;
+}
+
+export const RATINGS = [1, 2, 3, 4, 5] as const;
+
+export const RATING_LABEL: Record<number, string> = {
+  1: 'Struggling',
+  2: 'Slipping',
+  3: 'Mixed',
+  4: 'Going well',
+  5: 'Excellent',
+};

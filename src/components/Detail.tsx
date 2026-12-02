@@ -1,0 +1,472 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  addDays,
+  addMonths,
+  diffDays,
+  endOfMonth,
+  endOfQuarter,
+  endOfYear,
+  formatTime,
+  relativeDate,
+  startOfNextMonth,
+  thisFriday,
+  toDay,
+  today,
+  weekStart,
+} from '../lib/dates';
+import { logsFor } from '../lib/store';
+import { childrenOf, defaultChildKind, pathOf, progress } from '../lib/tree';
+import {
+  KIND_LABEL,
+  REPEAT_LABEL,
+  STATUSES,
+  STATUS_LABEL,
+  type Day,
+  type Item,
+  type Kind,
+  type Repeat,
+  RATINGS,
+  RATING_LABEL,
+} from '../lib/types';
+import { openItem, setScope, store, useData } from '../state';
+import { Bar, Check, Icon, KindIcon, QuickAdd } from './bits';
+import { KindMenu } from './Menus';
+import { RatingPanel } from './Rating';
+import { MovePicker } from './MovePicker';
+
+/**
+ * Text that is edited locally and saved shortly after typing stops, so a half-typed note is
+ * not lost if the app is closed, and other devices are not flooded with every keystroke.
+ */
+function useDraft(id: string, value: string, save: (v: string) => void) {
+  type Box = { draft: string; saved: string; save: (v: string) => void; timer?: ReturnType<typeof setTimeout> };
+  const [draft, setDraft] = useState(value);
+  const box = useRef<Box>({ draft: value, saved: value, save });
+
+  const flushBox = (b: Box) => {
+    clearTimeout(b.timer);
+    if (b.draft !== b.saved) {
+      b.saved = b.draft;
+      b.save(b.draft);
+    }
+  };
+
+  // Each item gets its own box, so text typed for one item can never be saved onto another.
+  useEffect(() => {
+    const b: Box = { draft: value, saved: value, save };
+    box.current = b;
+    setDraft(value);
+    return () => flushBox(b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  // The value changed elsewhere (the other device) while nothing is being typed here.
+  useEffect(() => {
+    const b = box.current;
+    if (b.draft === b.saved && value !== b.saved) {
+      b.draft = b.saved = value;
+      setDraft(value);
+    }
+  }, [value]);
+
+  const change = (v: string) => {
+    const b = box.current;
+    b.draft = v;
+    setDraft(v);
+    clearTimeout(b.timer);
+    b.timer = setTimeout(() => flushBox(b), 700);
+  };
+  return { draft, change, flush: () => flushBox(box.current) };
+}
+
+function DateField({ label, value, onChange }: { label: string; value: Day | null; onChange: (d: Day | null) => void }) {
+  return (
+    <label className="datefield">
+      <span>{label}</span>
+      <input type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} />
+    </label>
+  );
+}
+
+function timeLabel(iso: string) {
+  const d = new Date(iso);
+  return `${relativeDate(toDay(d))}, ${formatTime(d)}`;
+}
+
+/**
+ * Dates in one tap. A start, then how long it runs (counted from the start, or from today).
+ * Tasks get due dates instead, since a task is usually done within days.
+ */
+function QuickDates({ item }: { item: Item }) {
+  const now = today();
+  const isTask = item.kind === 'task';
+  const from = item.start ?? now;
+  const set = (patch: Partial<Item>) => store.updateItem(item.id, patch);
+  const pill = (label: string, on: boolean, onClick: () => void) => (
+    <button type="button" key={label} className={`pill${on ? ' is-on' : ''}`} onClick={onClick}>
+      {label}
+    </button>
+  );
+  if (isTask) {
+    const due: [string, Day][] = [
+      ['Today', now],
+      ['Tomorrow', addDays(now, 1)],
+      ['Friday', thisFriday(now)],
+      ['Next Friday', addDays(thisFriday(now), 7)],
+      ['End of month', endOfMonth(now)],
+    ];
+    return (
+      <div className="group">
+        <div className="group-label">Due</div>
+        <div className="quickdates">
+          {due.map(([label, d]) => pill(label, item.end === d, () => set({ end: item.end === d ? null : d })))}
+        </div>
+      </div>
+    );
+  }
+  const starts: [string, Day][] = [
+    ['Today', now],
+    ['Next week', addDays(weekStart(now), 7)],
+    ['Next month', startOfNextMonth(now)],
+  ];
+  const lengths: [string, Day][] = [
+    ['2 weeks', addDays(from, 13)],
+    ['1 month', addDays(addMonths(from, 1), -1)],
+    ['3 months', addDays(addMonths(from, 3), -1)],
+    ['End of quarter', endOfQuarter(from)],
+    ['End of year', endOfYear(from)],
+  ];
+  return (
+    <div className="group">
+      <div className="group-label">Starts</div>
+      <div className="quickdates">
+        {starts.map(([label, d]) =>
+          pill(label, item.start === d, () => {
+            // Moving the start keeps the length, so the plan shifts as a whole.
+            const length = item.start && item.end ? diffDays(item.start, item.end) : null;
+            set({ start: d, end: length !== null ? addDays(d, length) : item.end });
+          }),
+        )}
+      </div>
+      <div className="group-label">Runs for</div>
+      <div className="quickdates">
+        {lengths.map(([label, d]) => pill(label, item.end === d, () => set({ start: item.start ?? now, end: d })))}
+      </div>
+    </div>
+  );
+}
+
+export function Detail({ item }: { item: Item }) {
+  const { ix, logs } = useData();
+  const [moving, setMoving] = useState(false);
+  const [kindAnchor, setKindAnchor] = useState<HTMLElement | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => setConfirmDelete(false), [item.id]);
+
+  const title = useDraft(item.id, item.title, (v) => store.updateItem(item.id, { title: v.trim() || 'Untitled' }));
+  const notes = useDraft(item.id, item.notes, (v) => store.updateItem(item.id, { notes: v }));
+
+  const path = pathOf(ix, item.id);
+  const kids = childrenOf(ix, item.id);
+  const isTask = item.kind === 'task';
+  const now = today();
+  const entries = logsFor(logs, item.id);
+  const patch = (p: Partial<Item>) => store.updateItem(item.id, p);
+  const below = kids.length ? ` and the ${kids.length === 1 ? 'item' : 'items'} below it` : '';
+
+  return (
+    <aside className="detail" aria-label="Item details">
+      <header className="detail-head">
+        <button type="button" className="iconbtn detail-back" aria-label="Close details" onClick={() => openItem(null)}>
+          <Icon name="back" />
+        </button>
+        <button
+          type="button"
+          className="typebtn"
+          aria-haspopup="menu"
+          aria-label={`Type: ${KIND_LABEL[item.kind]}. Change type`}
+          onClick={(e) => setKindAnchor(e.currentTarget)}
+        >
+          <KindIcon kind={item.kind} />
+          {KIND_LABEL[item.kind]}
+          <Icon name="chevron" size={14} />
+        </button>
+        <span className="spacer" />
+        <button
+          type="button"
+          className={`iconbtn${item.pinned ? ' is-on' : ''}`}
+          aria-pressed={item.pinned}
+          title={item.pinned ? 'Remove from focus shortcuts' : 'Add to focus shortcuts'}
+          aria-label={item.pinned ? 'Remove from focus shortcuts' : 'Add to focus shortcuts'}
+          onClick={() => patch({ pinned: !item.pinned })}
+        >
+          <Icon name="pin" />
+        </button>
+        <button type="button" className="iconbtn detail-close" aria-label="Close details" onClick={() => openItem(null)}>
+          <Icon name="close" />
+        </button>
+      </header>
+
+      <div className="detail-body">
+        {path.length > 1 && (
+          <nav className="sight" aria-label="Line of sight to the top goal">
+            {path.slice(0, -1).map((p, i) => (
+              <button
+                type="button"
+                key={p.id}
+                className="sight-step"
+                style={{ width: `${46 + (i / Math.max(path.length - 1, 1)) * 54}%` }}
+                onClick={() => openItem(p.id)}
+                title={`Open ${p.title}`}
+              >
+                {p.title}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        <textarea
+          className="detail-title"
+          rows={1}
+          value={title.draft}
+          aria-label="Title"
+          onChange={(e) => title.change(e.target.value.replace(/\n/g, ' '))}
+          onBlur={title.flush}
+          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
+          ref={(el) => {
+            if (el) {
+              el.style.height = 'auto';
+              el.style.height = `${el.scrollHeight}px`;
+            }
+          }}
+        />
+
+        {/* An ongoing item has no status: it is never started or done, only rated. */}
+        {!item.ongoing && (
+          <div className="seg" role="radiogroup" aria-label="Status">
+            {STATUSES.map((s) => (
+              <button
+                type="button"
+                key={s}
+                role="radio"
+                aria-checked={item.status === s}
+                className={`seg-btn seg-${s}${item.status === s ? ' is-on' : ''}`}
+                onClick={() => store.setStatus(item.id, s)}
+              >
+                {STATUS_LABEL[s]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {!isTask && kids.length > 0 && (
+          <div className="detail-progress">
+            <Bar p={progress(ix, item.id)} />
+            <button type="button" className="link" onClick={() => (setScope(item.id), openItem(null))}>
+              Focus on this branch
+            </button>
+          </div>
+        )}
+
+        <div className="group">
+          <div className="group-label">Timing</div>
+          <div className="seg seg-small" role="radiogroup" aria-label="Timing">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!item.ongoing}
+              className={`seg-btn${item.ongoing ? '' : ' is-on'}`}
+              onClick={() => store.setOngoing(item.id, false)}
+            >
+              Start and end
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!!item.ongoing}
+              className={`seg-btn${item.ongoing ? ' is-on' : ''}`}
+              onClick={() => store.setOngoing(item.id, true)}
+            >
+              <Icon name="ongoing" size={15} /> Ongoing
+            </button>
+          </div>
+          {item.ongoing && (
+            <p className="hint">No end and no status. Rate how it is going instead.</p>
+          )}
+        </div>
+
+        {item.ongoing && <RatingPanel item={item} logs={logs.values()} />}
+
+        {isTask && !item.ongoing && (
+          <div className="group">
+            <div className="group-label">Work on it</div>
+            <div className="quickdates">
+              {(
+                [
+                  ['Today', now],
+                  ['Tomorrow', addDays(now, 1)],
+                  ['Next week', addDays(weekStart(now), 7)],
+                ] as const
+              ).map(([label, day]) => (
+                <button
+                  type="button"
+                  key={label}
+                  className={`pill${item.planned === day ? ' is-on' : ''}`}
+                  onClick={() => patch({ planned: item.planned === day ? null : day })}
+                >
+                  {label}
+                </button>
+              ))}
+              <input
+                type="date"
+                className="pill pill-date"
+                aria-label="Planned day"
+                value={item.planned ?? ''}
+                onChange={(e) => patch({ planned: e.target.value || null })}
+              />
+            </div>
+          </div>
+        )}
+
+        {!item.ongoing && <QuickDates item={item} />}
+
+        {item.ongoing ? (
+          <div className="group dates">
+            <DateField label="Since" value={item.start} onChange={(d) => patch({ start: d })} />
+          </div>
+        ) : (
+          <div className="group dates">
+            <DateField label="Start" value={item.start} onChange={(d) => patch({ start: d })} />
+            <DateField label={isTask ? 'Due' : 'End'} value={item.end} onChange={(d) => patch({ end: d })} />
+            {isTask && (
+              <label className="datefield">
+                <span>Repeat</span>
+                <select value={item.repeat ?? ''} onChange={(e) => patch({ repeat: (e.target.value || null) as Repeat | null })}>
+                  <option value="">Does not repeat</option>
+                  {(Object.keys(REPEAT_LABEL) as Repeat[]).map((r) => (
+                    <option key={r} value={r}>
+                      {REPEAT_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {!item.ongoing && item.start && item.end && item.start > item.end && (
+          <p className="warn">The start date is after the {isTask ? 'due' : 'end'} date.</p>
+        )}
+
+        <div className="group">
+          <label className="group-label" htmlFor="notes">
+            Notes
+          </label>
+          <textarea
+            id="notes"
+            className="notes"
+            value={notes.draft}
+            placeholder="Context, links, the definition of done"
+            onChange={(e) => notes.change(e.target.value)}
+            onBlur={notes.flush}
+          />
+        </div>
+
+        {!isTask && (
+          <div className="group">
+            <div className="group-label">Below this {KIND_LABEL[item.kind].toLowerCase()}</div>
+            {kids.length > 0 && (
+              <ul className="kids">
+                {kids.map((k) => (
+                  <li key={k.id}>
+                    <div className={`kid${k.status === 'done' ? ' is-done' : ''}`}>
+                      {k.kind === 'task' ? <Check item={k} /> : <KindIcon kind={k.kind} />}
+                      <button type="button" onClick={() => openItem(k.id)}>
+                        {k.title}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <QuickAdd
+              placeholder={`Add ${article(defaultChildKind(item))} ${KIND_LABEL[defaultChildKind(item)].toLowerCase()}`}
+              onAdd={(t) => store.createItem({ title: t, parentId: item.id })}
+            />
+          </div>
+        )}
+
+        <div className="group">
+          <div className="group-label">Log</div>
+          <QuickAdd placeholder="Write down what happened" onAdd={(t) => store.addLog(item.id, t)} />
+          {entries.length > 0 && (
+            <ol className="log">
+              {entries.map((l) => (
+                <li key={l.id} className={`log-entry log-${l.kind}`}>
+                  <div className="log-when">
+                    {timeLabel(l.at)}
+                    <button type="button" className="link link-quiet" onClick={() => store.deleteLog(l.id)}>
+                      Remove
+                    </button>
+                  </div>
+                  {l.kind === 'rating' && RATING_LABEL[Number(l.text)] ? (
+                    <p className="log-rating">
+                      <span className={`pips rate-${l.text}`} aria-hidden="true">
+                        {RATINGS.map((r) => (
+                          <i key={r} className={r <= Number(l.text) ? 'on' : ''} />
+                        ))}
+                      </span>
+                      Rated {RATING_LABEL[Number(l.text)].toLowerCase()}
+                    </p>
+                  ) : (
+                    <p>{l.text}</p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+
+        <div className="detail-actions">
+          <button type="button" className="btn" onClick={() => setMoving(true)}>
+            <Icon name="move" size={16} /> Move
+          </button>
+          <button type="button" className="btn" aria-label="Move up" title="Move up" onClick={() => store.reorder(item.id, -1)}>
+            <Icon name="up" size={16} />
+          </button>
+          <button type="button" className="btn" aria-label="Move down" title="Move down" onClick={() => store.reorder(item.id, 1)}>
+            <Icon name="down" size={16} />
+          </button>
+          <span className="spacer" />
+          {confirmDelete ? (
+            <>
+              <button type="button" className="btn" onClick={() => setConfirmDelete(false)}>
+                Keep
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  store.deleteItem(item.id);
+                  openItem(null);
+                }}
+              >
+                Delete this{below}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>
+              <Icon name="trash" size={16} /> Delete
+            </button>
+          )}
+        </div>
+      </div>
+
+      {moving && <MovePicker item={item} onClose={() => setMoving(false)} />}
+      {kindAnchor && <KindMenu item={item} anchor={kindAnchor} onClose={() => setKindAnchor(null)} />}
+    </aside>
+  );
+}
+
+function article(kind: Kind) {
+  return kind === 'area' || kind === 'objective' || kind === 'initiative' ? 'an' : 'a';
+}

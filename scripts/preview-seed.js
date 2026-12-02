@@ -1,0 +1,89 @@
+// Test data for looking at the screens during development. Run in the browser console or through
+// the DevTools tools; it REPLACES the data in that browser profile, so never run it where real data lives.
+async () => {
+  const pad = (n) => String(n).padStart(2, '0');
+  const day = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+  const iso = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return d.toISOString(); };
+  let n = 0; const items = [];
+  const mk = (id, parentId, kind, title, extra = {}) => { items.push({ id, parentId, kind, title, notes: '', status: 'todo', start: null, end: null, planned: null, repeat: null, pinned: false, sort: n++, createdAt: iso(-30), updatedAt: iso(-1), completedAt: null, deleted: false, ...extra }); };
+  mk('g1', null, 'goal', 'Happy life', { status: 'active' });
+  mk('a1', 'g1', 'area', 'Health', { status: 'active' });
+  mk('a2', 'g1', 'area', 'Wealth', { status: 'active' });
+  mk('a3', 'g1', 'area', 'Happiness', { status: 'todo' });
+  mk('h1', 'a1', 'goal', 'Run a half marathon in May', { status: 'active', start: day(-40), end: day(160) });
+  mk('h1t1', 'h1', 'task', 'Long run, 12 km', { planned: day(0), repeat: 'weekly' });
+  mk('h1t2', 'h1', 'task', 'Book physio check', { end: day(-2) });
+  mk('w1', 'a2', 'goal', 'Career development', { status: 'active' });
+  mk('w1t1', 'w1', 'task', 'Finish the negotiation course', { status: 'dropped' });
+  mk('w2', 'a2', 'goal', 'Job search', { status: 'todo' });
+  mk('w3', 'a2', 'goal', 'Current job', { status: 'active', pinned: true, start: day(-60), end: day(300) });
+  mk('o1', 'w3', 'objective', 'Raise customer satisfaction to 90%', { status: 'active', start: day(-45), end: day(120) });
+  mk('i1', 'o1', 'initiative', 'Customer feedback survey', { status: 'active', start: day(-45), end: day(20) });
+  mk('i1t1', 'i1', 'task', 'Analyse the October survey answers', { status: 'done', completedAt: iso(0) });
+  mk('i1t2', 'i1', 'task', 'Send the survey summary to the team', { planned: day(0), status: 'active' });
+  mk('i1t3', 'i1', 'task', 'Follow up on the open complaints', { end: day(-3) });
+  mk('i1t4', 'i1', 'task', 'Check the response rate for week 49', { planned: day(2) });
+  mk('i2', 'o1', 'initiative', 'Roll out the new help centre', { status: 'todo', start: day(15), end: day(110) });
+  mk('i2t1', 'i2', 'task', 'Collect the current help articles', { planned: day(5) });
+  mk('i2t2', 'i2', 'task', 'Draft the new article structure', {});
+  mk('o2', 'w3', 'objective', 'Make monthly reporting take one hour instead of one day', { status: 'blocked', start: day(-10), end: day(75) });
+  mk('i3', 'o2', 'initiative', 'Automate the KPI extract', { status: 'blocked', start: day(-10), end: day(40) });
+  mk('i3t1', 'i3', 'task', 'Get read access to the data warehouse', { status: 'blocked', end: day(1) });
+  mk('i3t2', 'i3', 'task', 'Weekly status mail to the team', { planned: day(0), repeat: 'weekly' });
+  mk('o3', 'w3', 'objective', 'Onboard the two new colleagues', { status: 'done', completedAt: iso(-6), start: day(-55), end: day(-8) });
+  mk('o3t1', 'o3', 'task', 'Walk through the tools', { status: 'done', completedAt: iso(-8) });
+  mk('o3t2', 'o3', 'task', 'Hand over the weekly report', { status: 'done', completedAt: iso(-6) });
+  mk('x1', null, 'task', 'Renew passport', { planned: day(0) });
+  // Ongoing items, rated over the last weeks.
+  mk('h2', 'a1', 'goal', 'Lose weight', { status: 'active' });
+  mk('h2o1', 'h2', 'task', "Don't snack on weekdays", { ongoing: true, status: 'active', rating: 4, ratedAt: iso(-2) });
+  mk('h2o2', 'h2', 'task', 'Walk 8,000 steps a day', { ongoing: true, status: 'active', rating: 2, ratedAt: iso(-9) });
+  mk('w3o1', 'w3', 'objective', 'Answer customers within one working day', { ongoing: true, status: 'active', rating: 5, ratedAt: iso(-1) });
+  mk('a3o1', 'a3', 'task', 'Phone a friend every week', { ongoing: true, status: 'active' });
+  // A few weeks of finished work at varied days and hours, so the statistics have something to show.
+  const parents = ['i1', 'i1', 'i1', 'o3', 'i3', 'h1', 'w1'];
+  for (let k = 0; k < 70; k++) {
+    const back = 1 + ((k * 7) % 75);
+    const when = new Date(); when.setDate(when.getDate() - back);
+    if ([0, 6].includes(when.getDay()) && k % 5) continue;
+    when.setHours([9, 10, 10, 11, 14, 15, 10, 16, 20][k % 9], (k * 13) % 60, 0, 0);
+    const made = new Date(when); made.setDate(made.getDate() - (k % 6));
+    mk('d' + k, parents[k % parents.length], 'task', 'Finished task ' + (k + 1), { status: 'done', completedAt: when.toISOString(), createdAt: made.toISOString(), end: k % 3 === 0 ? day(-back + (k % 4) - 1) : null });
+  }
+  const logs = [];
+  const history = { h2o1: [2, 3, 3, 4, 3, 4], h2o2: [4, 3, 3, 2], w3o1: [3, 4, 4, 5, 5] };
+  for (const [itemId, values] of Object.entries(history)) {
+    values.forEach((v, k) => {
+      const at = iso(-(values.length - k) * 7 + 5);
+      logs.push({ id: `r-${itemId}-${k}`, itemId, kind: 'rating', text: String(v), at, updatedAt: at, deleted: false });
+    });
+  }
+  const b = (type, text, extra = {}) => ({ id: Math.random().toString(36).slice(2), type, text, indent: 0, checked: false, itemId: null, ...extra });
+  const notes = [
+    { id: 'n1', title: 'Weekly sync with the customer team', createdAt: iso(-1), updatedAt: iso(0), deleted: false, blocks: [
+      b('h', 'Agreed'),
+      b('bullet', 'The survey goes out to all customers this month ✅'),
+      b('bullet', 'First results are expected next week'),
+      b('h', 'Next steps'),
+      b('check', 'Send the survey summary to the team', { itemId: 'i1t2' }),
+      b('check', 'Ask for the 2027 budget'),
+      b('check', 'Book a review of the help centre in January', { checked: true }),
+      b('p', 'Idea 💡 share the survey approach with the sales team'),
+    ] },
+    { id: 'n2', title: 'Ideas for the year', createdAt: iso(-12), updatedAt: iso(-6), deleted: false, blocks: [
+      b('number', 'Run a half marathon in May 🏃'),
+      b('number', 'Learn to cook five new dishes'),
+      b('number', 'Take a week off without the laptop'),
+    ] },
+  ];
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('workos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = db.transaction(['items', 'logs', 'notes'], 'readwrite');
+  tx.objectStore('items').clear(); tx.objectStore('logs').clear(); tx.objectStore('notes').clear();
+  for (const i of items) tx.objectStore('items').put(i);
+  for (const l of logs) tx.objectStore('logs').put(l);
+  for (const n of notes) tx.objectStore('notes').put(n);
+  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  localStorage.setItem('workos.ui', JSON.stringify({ view: 'pyramid', noteId: 'n1' }));
+  location.reload();
+  return items.length;
+}
