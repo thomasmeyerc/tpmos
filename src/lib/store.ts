@@ -386,6 +386,18 @@ export class Store {
     void this.persistence.setMeta(key, value);
   }
 
+  /**
+   * Marks everything on this device as waiting to be sent. Used the first time a device signs in,
+   * so all of its data reaches the server, not only what changed since it was set up.
+   */
+  markAllDirty() {
+    for (const id of this.items.keys()) this.dirtyItems.add(id);
+    for (const id of this.logs.keys()) this.dirtyLogs.add(id);
+    for (const id of this.notes.keys()) this.dirtyNotes.add(id);
+    this.saveDirty();
+    this.publish(false);
+  }
+
   pendingCount() {
     return this.dirtyItems.size + this.dirtyLogs.size + this.dirtyNotes.size;
   }

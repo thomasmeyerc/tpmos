@@ -659,3 +659,27 @@ describe('filter and sort', () => {
     expect(comparator(store.ix, 'manual', false)).toBeNull();
   });
 });
+
+describe('first sign-in', () => {
+  it('sends everything on the device, even rows not marked as changed', async () => {
+    const server = fakeServer();
+    const disk = new MemoryPersistence();
+    const old = new Store(disk);
+    await old.init();
+    old.seedStarter();
+    old.createNote('Ting jeg skal huske');
+    // A device whose list of unsent changes was lost or never kept.
+    old.dirtyItems.clear();
+    old.dirtyNotes.clear();
+    await syncOnce(old, server.remote);
+    expect(server.items.size).toBe(0);
+    old.markAllDirty();
+    await syncOnce(old, server.remote);
+    expect(server.items.size).toBe(7);
+    expect(server.notes.size).toBe(1);
+    const fresh = device().store;
+    await syncOnce(fresh, server.remote);
+    expect(fresh.ix.byId.size).toBe(7);
+    expect([...fresh.notes.values()][0].title).toBe('Ting jeg skal huske');
+  });
+});

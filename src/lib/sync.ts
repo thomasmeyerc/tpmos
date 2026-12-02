@@ -139,6 +139,11 @@ export async function initSync(s: Store) {
     const changed = email !== state.email;
     set({ email, phase: email ? (state.phase === 'signed-out' ? 'idle' : state.phase) : 'signed-out' });
     if (email && changed) {
+      // First sign-in with this account on this device: send all of its data, in full.
+      if (store!.meta['sync-user'] !== email) {
+        store!.markAllDirty();
+        store!.setMeta('sync-user', email);
+      }
       soon(0);
       listenForRemoteChanges();
     }
