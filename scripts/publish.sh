@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")/.."
 npm test
 npm run build
-out=$(mktemp -d)
+out=$(mktemp -d "${TMPDIR:-/tmp}/tpmos.XXXXXX")
 cp -R dist/. "$out/"
 touch "$out/.nojekyll"   # serve files as they are, without GitHub's Jekyll step
 cd "$out"

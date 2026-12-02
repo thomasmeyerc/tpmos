@@ -30,22 +30,29 @@ npm run build    # type-check and build into dist/
 4. Copy `.env.example` to `.env.local` and fill in the project URL and the anon (publishable) key
    from Project settings > API. The anon key is meant to be public; the database only returns
    rows to the signed-in owner.
-5. Build again. In the app, open Settings and sign in on each device.
+5. Publish again (`sh scripts/publish.sh`). In the app, open Settings and sign in on each device.
 
-## Put it on the iPhone
+## Published app
 
-The phone needs the app at an https address. Host the `dist/` folder on any static host
-(Netlify, Cloudflare Pages, Vercel). Then:
+Live at **https://thomasmeyerc.github.io/tpmos/** (GitHub Pages, `gh-pages` branch of
+`thomasmeyerc/tpmos`). The published files contain no data; your data stays on your devices
+and behind the Supabase sign-in.
 
-- iPhone: open the address in Safari, Share, "Add to Home Screen".
-- Mac: open it in Safari, File, "Add to Dock".
+To publish a new version: `sh scripts/publish.sh` (tests, builds, pushes to `gh-pages`).
 
-The hosted files contain no data. Your data is in the device and behind the Supabase sign-in.
+Install it:
+
+- iPhone: open the address in Safari, tap Share, then "Add to Home Screen".
+- Mac: open the address in Safari, then File > "Add to Dock".
+
+Data entered at `http://localhost:5173` while developing lives in that browser only. Move it
+with Settings > Backup: download it there, restore it in the installed app (or sign in with
+sync on both).
 
 ## Where things are
 
 - `src/lib/` data model, pyramid logic, device storage, sync engine (no UI code)
-- `src/views/` Today, Pyramid, Timeline, Review, Inbox, Settings
+- `src/views/` Pyramid, To do, Timeline, Review, Statistics, Inbox, Notes, Settings
 - `src/components/` the detail panel and shared pieces
 - `supabase/schema.sql` the database tables, access rules and conflict rule
 - `scripts/make-icons.py` redraws the app icons
