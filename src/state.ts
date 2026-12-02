@@ -11,6 +11,23 @@ export function useData() {
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
 
+/** Set when a newer version of the app has been downloaded and is ready to show. */
+let updateReady = false;
+const updateListeners = new Set<() => void>();
+export function markUpdateReady() {
+  updateReady = true;
+  for (const fn of updateListeners) fn();
+}
+export function useUpdateReady() {
+  return useSyncExternalStore(
+    (fn) => {
+      updateListeners.add(fn);
+      return () => updateListeners.delete(fn);
+    },
+    () => updateReady,
+  );
+}
+
 export function useSettings() {
   return useSyncExternalStore(subscribeSettings, getSettings);
 }

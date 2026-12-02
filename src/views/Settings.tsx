@@ -16,6 +16,13 @@ import { store, takeSyncWanted, useData, useSettings, useSync } from '../state';
 import { ViewHead } from './ViewHead';
 
 declare const __APP_VERSION__: string;
+declare const __BUILD_TIME__: string;
+
+/** "2 Dec 2026, 21:45": when this copy of the app was built and published. */
+function built() {
+  const d = new Date(__BUILD_TIME__);
+  return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}, ${formatTime(d)}`;
+}
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -568,7 +575,9 @@ export function Settings() {
           </button>
         )}
       </div>
-      <p className="hint">TPMos {__APP_VERSION__}. Resetting settings does not touch your pyramid, notes or logs.</p>
+      <p className="hint">
+        TPMos {__APP_VERSION__}, published {built()}. Resetting settings does not touch your pyramid, notes or logs.
+      </p>
     </div>
   );
 }

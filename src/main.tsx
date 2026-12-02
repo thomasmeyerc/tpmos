@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { initSettings } from './applySettings';
 import { initSync } from './lib/sync';
-import { store } from './state';
+import { markUpdateReady, store } from './state';
 import './styles.css';
 
 initSettings();
@@ -15,9 +15,23 @@ void store.init().then(() => initSync(store));
 navigator.storage?.persist?.().catch(() => undefined);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  // A page that already had a worker is an older version when a new worker takes over.
+  const hadWorker = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadWorker) markUpdateReady();
+  });
   window.addEventListener('load', () => {
     // Without the worker the app still runs; it only needs a connection to open.
-    navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        // An app on the home screen is often resumed rather than restarted, so check for a
+        // new version whenever it comes back to the front.
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => undefined);
+        });
+      })
+      .catch(() => undefined);
   });
 }
 

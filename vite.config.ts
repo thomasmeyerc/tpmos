@@ -42,6 +42,9 @@ export default defineConfig({
   // Relative paths, so the app works from any address or sub-folder it is hosted at.
   base: './',
   plugins: [react(), offlineWorker()],
-  define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   test: { environment: 'node' },
 });

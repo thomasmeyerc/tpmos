@@ -7,7 +7,7 @@ import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
 import { inbox, isOpen, pathOf, todayBuckets } from './lib/tree';
 import type { MenuView } from './lib/settings';
-import { go, goToSync, openItem, setScope, store, useData, useSettings, useSync, useUi, type View } from './state';
+import { go, goToSync, openItem, setScope, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
 import { About } from './views/About';
 import { Inbox } from './views/Inbox';
 import { Notes } from './views/Notes';
@@ -120,6 +120,7 @@ export function App() {
     };
   }, []);
   const settings = useSettings();
+  const updateReady = useUpdateReady();
   // The menu follows the order and choices in Settings. The phone has room for four views and
   // "More"; everything else in the menu sits behind "More".
   const NAV = settings.menu.map(navItem);
@@ -247,6 +248,11 @@ export function App() {
         <div className="topbar">
           <Brand />
           <span className="spacer" />
+          {syncConfigured && !sync.email && (
+            <button type="button" className="btn btn-small topbar-signin" onClick={goToSync}>
+              Sign in
+            </button>
+          )}
           <button type="button" className="topbar-btn" onClick={openJump} aria-label="Jump to a place in the pyramid">
             <Icon name="search" size={22} />
           </button>
@@ -264,6 +270,14 @@ export function App() {
           </button>
         </div>
         {!empty && !standalone && <div className="scopes">{scopes}</div>}
+        {updateReady && (
+          <div className="banner banner-update" role="status">
+            <span>A new version of TPMos is ready.</span>
+            <button type="button" className="btn btn-small btn-primary" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </div>
+        )}
         {data.volatile && (
           <p className="banner" role="alert">
             This browser is not letting the app save data, so changes are lost when you close it. Private

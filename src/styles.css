@@ -403,6 +403,22 @@ h2 {
   font-weight: 600;
 }
 
+.banner-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--now-tint);
+  color: var(--now-ink);
+}
+
+.topbar-signin {
+  margin-right: 4px;
+  border-color: var(--now);
+  background: var(--now-tint);
+  color: var(--now-ink);
+}
+
 /* ---------- views ---------- */
 
 .view {

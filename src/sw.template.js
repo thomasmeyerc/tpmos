@@ -30,7 +30,7 @@ self.addEventListener('fetch', (event) => {
   // The page itself: prefer the network so a new version shows up at once, fall back to the copy.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
