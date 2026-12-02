@@ -29,7 +29,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'todo',
     title: 'Every day: To do',
-    text: 'Start here. Overdue work comes first, then what you planned for today. Tick tasks off, and pull in more from "In progress" or "Next 7 days" with "Do today". Under each task you see what it serves.',
+    text: 'Start here. One list of every open task, dated ones first. Add a task at the top, tick it off when it is done, and open it to set dates or file it in the pyramid. Under each task you see what it serves.',
   },
   {
     icon: 'inbox',
