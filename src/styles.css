@@ -1763,6 +1763,7 @@ body.is-dragging * {
   flex-direction: column;
   gap: 12px;
   width: min(540px, 100%);
+  min-width: 0;
   max-height: min(640px, 84dvh);
   padding: 16px;
   border-radius: 14px;
@@ -2226,7 +2227,8 @@ body.is-dragging * {
 
 .kindpick {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* minmax(0, …) lets the five buttons shrink, so long labels never push the dialog off a phone screen. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -2241,6 +2243,10 @@ body.is-dragging * {
   font-size: calc(12.5px * var(--ts));
   font-weight: 600;
   color: var(--ink-2);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kindpick-opt .kind {
@@ -3251,8 +3257,8 @@ button.bead::after {
   padding: 0;
   border: 0;
   background: none;
-  font: 700 calc(28px * var(--ts))/1.15 var(--display);
-  letter-spacing: -0.02em;
+  font: 650 calc(20px * var(--ts))/1.25 var(--display);
+  letter-spacing: -0.01em;
   outline: none;
 }
 
@@ -4609,33 +4615,70 @@ button.bead::after {
 
 /* ---------- pull to reload ---------- */
 
+/* While pulling, the page slides down (rubber band) and the spinner shows in the gap. */
+.main.ptr-on > :not(.ptr) {
+  transform: translateY(var(--ptr-y, 0));
+  will-change: transform;
+}
+
+.main.ptr-settle > :not(.ptr) {
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
 .ptr {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 4px);
-  left: 50%;
   z-index: 60;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18), inset 0 0 0 1px var(--line);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-bottom: 10px;
+  overflow: hidden;
+  color: var(--muted);
   pointer-events: none;
+  min-width: 160px;
 }
 
-.ptr.is-ready,
+.main.ptr-settle > .ptr,
 .ptr.is-busy {
-  color: var(--now-ink);
+  transition: height 0.38s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
-.ptr-icon {
-  display: grid;
+.ptr-spinner {
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  transition: transform 0.2s ease;
 }
 
-.ptr.is-busy .ptr-icon {
-  animation: ptr-spin 0.8s linear infinite;
+.ptr-spinner line {
+  transition: opacity 0.12s linear;
+}
+
+.ptr.is-ready .ptr-spinner {
+  color: var(--ink);
+  transform: scale(1.08);
+}
+
+/* The native spinner steps round one spoke at a time. */
+.ptr.is-busy .ptr-spinner {
+  color: var(--ink);
+  animation: ptr-spin 0.9s steps(12) infinite;
+}
+
+.ptr.is-busy .ptr-spinner line {
+  transition: none;
+}
+
+.ptr-label {
+  flex-shrink: 0;
+  font-size: calc(12px * var(--ts));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 @keyframes ptr-spin {
@@ -4645,7 +4688,7 @@ button.bead::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ptr.is-busy .ptr-icon {
+  .ptr.is-busy .ptr-spinner {
     animation: none;
   }
 }
@@ -4918,4 +4961,29 @@ button.bead::after {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- phone More menu: app pages ---------- */
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+.menu-text small .syncdot {
+  display: inline-block;
+  margin-right: 3px;
+  vertical-align: 1px;
+}
+
+/* Sync needs attention: a dot on the More tab, where Settings now lives. */
+.tab-dot {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--paper);
+  box-sizing: content-box;
 }

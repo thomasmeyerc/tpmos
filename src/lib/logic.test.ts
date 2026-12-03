@@ -338,9 +338,11 @@ describe('pyramid map', () => {
   it('never lets blocks on the same row overlap', () => {
     const { store } = pyramid();
     const { blocks } = layoutMap(store.ix, null);
-    for (const p of blocks)
-      for (const q of blocks)
-        if (p !== q && p.depth === q.depth) expect(p.x + p.w <= q.x || q.x + q.w <= p.x).toBe(true);
+    const overlaps = blocks.flatMap((p) =>
+      blocks.filter((q) => p !== q && p.depth === q.depth && !(p.x + p.w <= q.x || q.x + q.w <= p.x)).map((q) => [p.item.title, q.item.title]),
+    );
+    expect(blocks.length).toBeGreaterThan(1);
+    expect(overlaps).toEqual([]);
   });
 
   it('shows only the chosen branch, and can leave finished work out', () => {

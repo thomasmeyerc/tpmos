@@ -16,9 +16,29 @@ browser.
 ## Checks
 
 ```
-npm test         # logic and sync tests
-npm run build    # type-check and build into dist/
+npm run check      # everything below, in order; run it before every commit
+npm run typecheck  # TypeScript, strict
+npm run lint       # oxlint: real bugs are errors, React effect smells are warnings
+npm test           # unit tests for the logic in src/lib (npm run test:watch while working)
+npm run coverage   # the same, with a coverage floor that may only go up
+npm run e2e        # browser tests on a desktop and an iPhone-sized screen
 ```
+
+How the safety net works:
+
+- Unit tests (`src/lib/*.test.ts`) cover the rules: the pyramid, To do, chores and habits,
+  streaks, stats, sync conflicts, notes editing. They run on a fake clock, so they do not
+  depend on today's date or the time zone.
+- Browser tests (`tests/e2e/`) load the sample data from `scripts/preview-seed.js` and open
+  every screen on both screen sizes. They fail on any console error and on anything wider
+  than the phone screen, and they walk the main flows: add and tick a chore, tick and undo a
+  habit, make an item from a note, the phone's More menu.
+- GitHub Actions runs all of it on every pull request and on `main`
+  (`.github/workflows/ci.yml`). A failing test report is uploaded to the run.
+- `scripts/publish.sh` runs the same checks and refuses to publish when one fails.
+
+Rules of thumb: a bug fix comes with a test that failed before the fix. A new screen or flow
+gets a browser test. Coverage thresholds in `vite.config.ts` go up when coverage does.
 
 ## Connect sync (once)
 
@@ -38,7 +58,7 @@ Live at **https://thomasmeyerc.github.io/tpmos/** (GitHub Pages, `gh-pages` bran
 `thomasmeyerc/tpmos`). The published files contain no data; your data stays on your devices
 and behind the Supabase sign-in.
 
-To publish a new version: `sh scripts/publish.sh` (tests, builds, pushes to `gh-pages`).
+To publish a new version: `sh scripts/publish.sh` (runs every check, builds, pushes to `gh-pages`).
 
 Install it:
 

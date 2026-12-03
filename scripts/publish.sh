@@ -8,7 +8,13 @@ cd "$(dirname "$0")/.."
 # signed-in owner, and new sign-ups are switched off.
 export VITE_SUPABASE_URL="${VITE_SUPABASE_URL:-https://lapmrjwpqcavyfflsvgy.supabase.co}"
 export VITE_SUPABASE_ANON_KEY="${VITE_SUPABASE_ANON_KEY:-sb_publishable_Mi8We4C527V3zSBvRWJDVQ_MwFFCwWH}"
-npm test
+# Nothing goes live unless every check passes: types, lint, unit tests with coverage, and the
+# browser tests on desktop and iPhone size. Skip the browser tests only in an emergency:
+#   SKIP_E2E=1 sh scripts/publish.sh
+npm run typecheck
+npm run lint
+npm run coverage
+if [ -z "$SKIP_E2E" ]; then npm run e2e; fi
 npm run build
 out=$(mktemp -d "${TMPDIR:-/tmp}/tpmos.XXXXXX")
 cp -R dist/. "$out/"

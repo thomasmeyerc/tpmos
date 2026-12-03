@@ -46,5 +46,17 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
-  test: { environment: 'node' },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      // The pure logic is where the rules live; views are covered by the end-to-end tests.
+      include: ['src/lib/**/*.ts'],
+      exclude: ['src/lib/**/*.test.ts'],
+      reporter: ['text-summary', 'text', 'html'],
+      // A floor, not a target: raise it when coverage goes up, never lower it.
+      thresholds: { statements: 68, branches: 60, functions: 65, lines: 71 },
+    },
+  },
 });

@@ -1,0 +1,181 @@
+import { expect, test } from '@playwright/test';
+import { expectNoSidewaysScroll, goTo, isPhone, openWithSample, watchErrors } from './helpers';
+
+const VIEWS = ['Pyramid', 'To do', 'Habits', 'Timeline', 'Review', 'Statistics', 'Inbox', 'Notes', 'How it works', 'Settings'];
+
+test.describe('every screen', () => {
+  for (const view of VIEWS) {
+    test(`${view} opens without errors and fits the screen`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await openWithSample(page);
+      await goTo(page, view);
+      // On a phone, Notes opens straight into the last note; check it, then go back to the list.
+      if (view === 'Notes' && (await page.locator('.noteed-back').isVisible())) {
+        await expectNoSidewaysScroll(page);
+        await page.locator('.noteed-back').click();
+      }
+      await expect(page.locator('.viewhead h1, .about h1, .settings h1').first()).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('To do', () => {
+  test('lists goal tasks and chores, never habits', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    const titles = page.locator('.view .row-title');
+    await expect(titles.filter({ hasText: 'Fix the dripping kitchen tap' })).toBeVisible();
+    await expect(titles.filter({ hasText: 'Send the survey summary to the team' })).toBeVisible();
+    await expect(titles.filter({ hasText: 'Stretch for 10 minutes' })).toHaveCount(0);
+    await expect(titles.filter({ hasText: "Don't snack on weekdays" })).toHaveCount(0);
+  });
+
+  test('quick add makes a chore, and ticking it moves it to done today', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    await page.locator('.quickadd input').fill('Replace the hallway bulb');
+    await page.locator('.quickadd input').press('Enter');
+    await page.getByRole('radio', { name: /Chores/ }).click();
+    const row = page.locator('.row', { hasText: 'Replace the hallway bulb' });
+    await expect(row).toContainText('Chore');
+    await row.getByRole('checkbox').click();
+    await expect(page.locator('.view > .sheet .row', { hasText: 'Replace the hallway bulb' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Show done today/ }).click();
+    await expect(page.locator('.row', { hasText: 'Replace the hallway bulb' })).toBeVisible();
+  });
+
+  test('the Goals filter leaves chores out', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    await page.getByRole('radio', { name: /Goals/ }).click();
+    await expect(page.locator('.row-title', { hasText: 'Fix the dripping kitchen tap' })).toHaveCount(0);
+    await expect(page.locator('.row-title', { hasText: 'Send the survey summary to the team' })).toBeVisible();
+  });
+});
+
+test.describe('Habits', () => {
+  test('ticking a habit counts it, and the tick can be undone', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Habits');
+    const row = page.locator('.hrow', { hasText: 'Stretch for 10 minutes' });
+    const check = row.getByRole('checkbox');
+    await expect(check).toHaveAttribute('aria-checked', 'false');
+    await check.click();
+    await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+    await row.getByRole('checkbox').click();
+    await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('a new habit appears under Today, a standard under Standards', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Habits');
+    await page.getByLabel('New habit').fill('Drink water');
+    await page.getByLabel('New habit').press('Enter');
+    await expect(page.locator('.section', { hasText: 'Today' }).locator('.hrow', { hasText: 'Drink water' })).toBeVisible();
+    await page.getByLabel('How often').selectOption('standard');
+    await page.getByLabel('New habit').fill('No phone at dinner');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.locator('.section', { hasText: 'Standards' }).getByText('No phone at dinner')).toBeVisible();
+  });
+});
+
+test.describe('Notes', () => {
+  test('Make item works with only a title written', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    if (await page.locator('.noteed-back').isVisible()) await page.locator('.noteed-back').click();
+    await page.getByRole('button', { name: /New note/ }).filter({ visible: true }).first().click();
+    await page.locator('.noteed-title').fill('Plan the garden');
+    const make = page.getByRole('button', { name: 'Make item' });
+    await expect(make).toBeEnabled();
+    await make.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('textbox').first()).toHaveValue('Plan the garden');
+    await expectNoSidewaysScroll(page);
+  });
+});
+
+test.describe('Notes, title after a line', () => {
+  test('Make item takes the title when it was tapped after a line lost focus', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    if (await page.locator('.noteed-back').isVisible()) await page.locator('.noteed-back').click();
+    await page.getByRole('button', { name: /New note/ }).filter({ visible: true }).first().click();
+    await page.locator('.noteed-title').fill('Plan the garden');
+    await page.getByLabel('Line 1').fill('Buy seeds');
+    // Leave the line first, so no line has focus when the title is tapped (and not typed in).
+    await page.getByLabel('Line 1').blur();
+    await page.locator('.noteed-title').click();
+    await page.getByRole('button', { name: 'Make item' }).click();
+    await expect(page.getByRole('dialog').getByRole('textbox').first()).toHaveValue('Plan the garden');
+  });
+});
+
+test.describe('phone menu', () => {
+  test.skip(({ viewport }) => (viewport?.width ?? 1000) >= 760, 'phone only');
+
+  test('the top bar has only search; How it works and Settings are in More', async ({ page }) => {
+    await openWithSample(page);
+    expect(isPhone(page)).toBe(true);
+    await expect(page.locator('.topbar').getByRole('button', { name: /How the pyramid works/ })).toHaveCount(0);
+    await expect(page.locator('.topbar').getByRole('button', { name: /settings/i })).toHaveCount(0);
+    await expect(page.locator('.topbar').getByRole('button', { name: /Jump to/ })).toBeVisible();
+
+    await page.locator('.tabs .tab', { hasText: 'More' }).click();
+    await page.getByRole('menuitem', { name: /How it works/ }).click();
+    await expect(page.getByRole('heading', { name: 'How the pyramid works' })).toBeVisible();
+
+    await page.locator('.tabs .tab', { hasText: 'Help' }).click();
+    await page.getByRole('menuitem', { name: /Settings/ }).click();
+    await expect(page.locator('.tabs .tab', { hasText: 'Settings' })).toHaveClass(/is-on/);
+  });
+});
+
+test.describe('pull to refresh', () => {
+  test.skip(({ viewport }) => (viewport?.width ?? 1000) >= 760, 'phone only');
+
+  /** Sends touch events to the page, as a finger pulling down from the top would. */
+  const touch = (page: import('@playwright/test').Page, type: string, y: number) =>
+    page.evaluate(
+      ([type, y]) => {
+        const el = document.querySelector('.main')!;
+        const t = new Touch({ identifier: 1, target: el, clientX: 200, clientY: y as number });
+        const list = type === 'touchend' ? [] : [t];
+        el.dispatchEvent(new TouchEvent(type as string, { touches: list, targetTouches: list, changedTouches: [t], bubbles: true, cancelable: true }));
+      },
+      [type, y] as const,
+    );
+
+  test('the page follows the finger, shows the spinner, and springs back on a short pull', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    await touch(page, 'touchstart', 300);
+    await touch(page, 'touchmove', 340);
+    await touch(page, 'touchmove', 380);
+    const ptr = page.getByRole('status').filter({ hasText: /refresh/ });
+    await expect(ptr).toHaveText('Pull to refresh');
+    const moved = await page.locator('.main > .topbar').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+    expect(moved).toBeGreaterThan(20);
+
+    await touch(page, 'touchmove', 600);
+    await expect(ptr).toHaveText('Release to refresh');
+    await touch(page, 'touchmove', 330);
+    await touch(page, 'touchend', 330);
+    await expect(ptr).toHaveCount(0);
+    await expect(page.locator('.main')).not.toHaveClass(/ptr-on/);
+  });
+
+  test('a long pull reloads the app', async ({ page }) => {
+    await openWithSample(page);
+    await touch(page, 'touchstart', 300);
+    await touch(page, 'touchmove', 450);
+    await touch(page, 'touchmove', 650);
+    const reloaded = page.waitForEvent('load');
+    await touch(page, 'touchend', 650);
+    await expect(page.getByRole('status').filter({ hasText: 'Refreshing' })).toBeVisible();
+    await reloaded;
+    await expect(page.locator('.main')).toBeVisible();
+  });
+});
