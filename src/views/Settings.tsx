@@ -92,6 +92,12 @@ function SyncPanel() {
         Signed in as <strong>{sync.email}</strong>.
       </p>
       <p className={sync.phase === 'error' ? 'warn' : undefined}>{status}</p>
+      {sync.needsDbUpdate && (
+        <p className="warn">
+          The sync database needs a small update before chores sync between devices. Everything else still syncs. Open
+          the SQL editor in Supabase and run supabase/schema.sql from the app's code again; it is safe to run twice.
+        </p>
+      )}
       <div className="btnrow">
         <button type="button" className="btn btn-primary" onClick={() => void syncNow()} disabled={sync.phase === 'syncing'}>
           Sync now
@@ -156,6 +162,7 @@ function BackupPanel() {
 const VIEW_NAME: Record<MenuView, string> = {
   pyramid: 'Pyramid',
   today: 'To do',
+  habits: 'Habits',
   timeline: 'Timeline',
   review: 'Review',
   stats: 'Statistics',
@@ -166,6 +173,7 @@ const VIEW_NAME: Record<MenuView, string> = {
 const VIEW_ICON: Record<MenuView, string> = {
   pyramid: 'pyramid',
   today: 'todo',
+  habits: 'habit',
   timeline: 'timeline',
   review: 'review',
   stats: 'stats',

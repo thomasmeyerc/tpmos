@@ -53,6 +53,7 @@ create table if not exists public.notes (
 alter table public.items add column if not exists ongoing boolean not null default false;
 alter table public.items add column if not exists rating smallint check (rating between 1 and 5);
 alter table public.items add column if not exists rated_at timestamptz;
+alter table public.items add column if not exists chore boolean not null default false;
 alter table public.log_entries drop constraint if exists log_entries_kind_check;
 alter table public.log_entries add constraint log_entries_kind_check
   check (kind in ('note', 'done', 'review', 'rating'));

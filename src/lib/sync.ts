@@ -27,9 +27,17 @@ export interface SyncState {
   email: string | null;
   lastSync: string | null;
   error: string | null;
+  /** The database is missing a column this version uses (run supabase/schema.sql again). */
+  needsDbUpdate: boolean;
 }
 
-let state: SyncState = { phase: syncConfigured ? 'signed-out' : 'off', email: null, lastSync: null, error: null };
+let state: SyncState = {
+  phase: syncConfigured ? 'signed-out' : 'off',
+  email: null,
+  lastSync: null,
+  error: null,
+  needsDbUpdate: false,
+};
 const listeners = new Set<() => void>();
 const set = (patch: Partial<SyncState>) => {
   state = { ...state, ...patch };
@@ -90,7 +98,23 @@ const remote: Remote = {
     const r = await pullTable<NoteRow>('notes', cursor);
     return { rows: r.rows.map(noteFromRow), cursor: r.cursor };
   },
-  pushItems: (rows) => pushTable('items', rows.map(itemToRow)),
+  async pushItems(rows) {
+    const full = rows.map(itemToRow);
+    try {
+      await pushTable('items', full);
+      // The column is there (again): chores marked meanwhile have now been sent in full.
+      if (state.needsDbUpdate) set({ needsDbUpdate: false });
+      if (store?.meta['chore-unsynced']) store.setMeta('chore-unsynced', false);
+    } catch (e) {
+      // A database set up before chores existed has no chore column. Keep syncing everything
+      // else, and ask for the database update in Settings.
+      const message = String((e as { message?: string })?.message ?? e);
+      if (!/chore/i.test(message)) throw e;
+      set({ needsDbUpdate: true });
+      store?.setMeta('chore-unsynced', true);
+      await pushTable('items', full.map(({ chore: _, ...rest }) => rest));
+    }
+  },
   pushLogs: (rows) => pushTable('log_entries', rows.map(logToRow)),
   pushNotes: (rows) => pushTable('notes', rows.map(noteToRow)),
 };
@@ -107,6 +131,11 @@ export async function syncNow(): Promise<void> {
   }
   running = true;
   set({ phase: 'syncing', error: null });
+  // Chores marked while the database had no chore column are sent again on every sync until
+  // it has one, even when nothing else changed, so they arrive as soon as the update is run.
+  if (store.meta['chore-unsynced']) {
+    for (const it of store.items.values()) if (it.chore) store.dirtyItems.add(it.id);
+  }
   try {
     await syncOnce(store, remote);
     set({ phase: 'idle', lastSync: new Date().toISOString() });

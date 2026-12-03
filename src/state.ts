@@ -36,7 +36,7 @@ export function useSync() {
   return useSyncExternalStore(subscribeSync, getSyncState);
 }
 
-export type View = 'pyramid' | 'today' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes' | 'about' | 'settings';
+export type View = 'pyramid' | 'today' | 'habits' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes' | 'about' | 'settings';
 
 export interface Ui {
   view: View;

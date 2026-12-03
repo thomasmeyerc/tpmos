@@ -6,7 +6,8 @@ import { Detail } from './components/Detail';
 import { PullToRefresh } from './components/PullToRefresh';
 import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
-import { inbox, isOpen, pathOf, todayBuckets } from './lib/tree';
+import { isDue } from './lib/habits';
+import { attentionDay, habitItems, inbox, isOpen, pathOf, todoTasks } from './lib/tree';
 import type { MenuView } from './lib/settings';
 import { go, goToSync, openItem, setScope, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
 import { About } from './views/About';
@@ -17,6 +18,7 @@ import { Review } from './views/Review';
 import { Settings } from './views/Settings';
 import { Stats } from './views/Stats';
 import { Timeline } from './views/Timeline';
+import { Habits } from './views/Habits';
 import { Today } from './views/Today';
 
 interface NavItem {
@@ -29,6 +31,7 @@ interface NavItem {
 const NAV_ALL: NavItem[] = [
   { view: 'pyramid', label: 'Pyramid', icon: 'pyramid' },
   { view: 'today', label: 'To do', icon: 'todo' },
+  { view: 'habits', label: 'Habits', icon: 'habit' },
   { view: 'timeline', label: 'Timeline', icon: 'timeline' },
   { view: 'review', label: 'Review', icon: 'review' },
   { view: 'stats', label: 'Statistics', short: 'Stats', icon: 'stats' },
@@ -140,8 +143,13 @@ export function App() {
     [ix],
   );
   const counts = useMemo(() => {
-    const b = todayBuckets(ix, ui.scopeId, now, settings.horizon);
-    return { today: b.overdue.length + b.today.length, inbox: inbox(ix).filter(isOpen).length };
+    // To do counts what is due or planned by today; Habits counts the ones still to tick today.
+    const todo = todoTasks(ix, ui.scopeId).filter((t) => {
+      const d = attentionDay(t);
+      return d !== null && d <= now;
+    }).length;
+    const habits = habitItems(ix, ui.scopeId).filter((h) => isDue(h, now)).length;
+    return { today: todo, habits, inbox: inbox(ix).filter(isOpen).length };
   }, [ix, ui.scopeId, now]);
 
   // Every screen starts at the top, and so does a new focus.
@@ -172,7 +180,15 @@ export function App() {
   /** Pages that are about the app itself, not about the data in it. */
   const standalone = ui.view === 'about' || ui.view === 'settings' || ui.view === 'notes' || ui.view === 'inbox';
   const count = (view: View) =>
-    !settings.showCounts ? 0 : view === 'today' ? counts.today : view === 'inbox' ? counts.inbox : 0;
+    !settings.showCounts
+      ? 0
+      : view === 'today'
+        ? counts.today
+        : view === 'habits'
+          ? counts.habits
+          : view === 'inbox'
+            ? counts.inbox
+            : 0;
 
   const scopes = (
     <>
@@ -291,6 +307,7 @@ export function App() {
         ) : (
           <>
             {ui.view === 'today' && <Today />}
+            {ui.view === 'habits' && <Habits />}
             {ui.view === 'pyramid' && <Pyramid />}
             {ui.view === 'timeline' && <Timeline />}
             {ui.view === 'review' && <Review />}

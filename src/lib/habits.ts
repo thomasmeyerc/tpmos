@@ -1,0 +1,159 @@
+import { addDays, dayOf, diffDays, fromDay, weekStart } from './dates';
+import type { Day, Item, LogEntry, Repeat } from './types';
+
+/**
+ * Habit tracking for repeating tasks. A habit is kept in a period (a day, a weekday, a week or
+ * a month, after its repeat rule) when it was ticked off at least once in it.
+ */
+
+export const FREQ_LABEL: Record<Repeat, string> = {
+  daily: 'Daily',
+  weekdays: 'Weekdays',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+};
+
+const PERIOD_WORD: Record<Repeat, [string, string]> = {
+  daily: ['day', 'days'],
+  weekdays: ['weekday', 'weekdays'],
+  weekly: ['week', 'weeks'],
+  monthly: ['month', 'months'],
+};
+
+export function periodWord(repeat: Repeat, n: number): string {
+  return PERIOD_WORD[repeat][n === 1 ? 0 : 1];
+}
+
+const isWeekend = (day: Day) => [0, 6].includes(fromDay(day).getDay());
+
+/** The period a day falls in, as a sortable key. Weekends have no period for a weekday habit. */
+export function periodOf(day: Day, repeat: Repeat): string | null {
+  if (repeat === 'weekly') return weekStart(day);
+  if (repeat === 'monthly') return day.slice(0, 7);
+  if (repeat === 'weekdays' && isWeekend(day)) return null;
+  return day;
+}
+
+/** Every period from `from` to `to`, oldest first. */
+export function periodsBetween(from: Day, to: Day, repeat: Repeat): string[] {
+  const out: string[] = [];
+  for (let d = from, i = 0; d <= to && i < 4000; d = addDays(d, 1), i++) {
+    const p = periodOf(d, repeat);
+    if (p && out[out.length - 1] !== p) out.push(p);
+  }
+  return out;
+}
+
+/** The days a habit was ticked off. */
+export function doneDays(logs: Iterable<LogEntry>, itemId: string): Set<Day> {
+  const out = new Set<Day>();
+  for (const l of logs) if (!l.deleted && l.kind === 'done' && l.itemId === itemId) out.add(dayOf(l.at));
+  return out;
+}
+
+export interface HabitStats {
+  repeat: Repeat;
+  /** Periods in a row kept, ending with the current one (or the one before, while today is still open). */
+  current: number;
+  best: number;
+  /** Share of periods kept in the window, 0 to 1, or null before the habit had any period in it. */
+  rate: number | null;
+  kept: number;
+  total: number;
+  /** Ticked off today. */
+  doneToday: boolean;
+  /** The current period is already kept (today for a daily habit, this week for a weekly one). */
+  periodKept: boolean;
+}
+
+/**
+ * Streaks and the share of periods kept over the last `windowDays` days. Periods before the
+ * habit was created do not count against it.
+ */
+export function habitStats(item: Item, logs: Iterable<LogEntry>, now: Day, windowDays = 30): HabitStats {
+  const repeat = item.repeat ?? 'daily';
+  const days = doneDays(logs, item.id);
+  const kept = new Set<string>();
+  for (const d of days) {
+    const p = periodOf(d, repeat);
+    if (p) kept.add(p);
+  }
+  // A weekday habit ticked at the weekend counts for the Friday before.
+  if (repeat === 'weekdays') {
+    for (const d of days) {
+      if (!isWeekend(d)) continue;
+      let f = d;
+      while (isWeekend(f)) f = addDays(f, -1);
+      kept.add(f);
+    }
+  }
+
+  const created = dayOf(item.createdAt);
+  const first = [created, ...days].sort()[0];
+  const all = periodsBetween(first, now, repeat);
+  const nowPeriod = periodOf(now, repeat);
+  const periodKept = nowPeriod ? kept.has(nowPeriod) : all.length > 0 && kept.has(all[all.length - 1]);
+
+  // The open period does not break a streak until it is over.
+  let i = all.length - 1;
+  if (i >= 0 && all[i] === nowPeriod && !kept.has(all[i])) i--;
+  let current = 0;
+  while (i >= 0 && kept.has(all[i])) {
+    current++;
+    i--;
+  }
+
+  let best = 0;
+  let run = 0;
+  for (const p of all) {
+    run = kept.has(p) ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+
+  const windowFrom = addDays(now, -(windowDays - 1));
+  const start = created > windowFrom ? created : windowFrom;
+  let window = periodsBetween(start, now, repeat);
+  // An open period that is not kept yet is not a miss.
+  if (window.length && window[window.length - 1] === nowPeriod && !kept.has(nowPeriod!)) window = window.slice(0, -1);
+  const keptInWindow = window.filter((p) => kept.has(p)).length;
+
+  return {
+    repeat,
+    current,
+    best,
+    rate: window.length ? keptInWindow / window.length : null,
+    kept: keptInWindow,
+    total: window.length,
+    doneToday: days.has(now),
+    periodKept,
+  };
+}
+
+/** The last `n` days for the dot strip: was it done, and was it expected that day. */
+export function recentDays(item: Item, logs: Iterable<LogEntry>, now: Day, n = 14): { day: Day; done: boolean; off: boolean; before: boolean }[] {
+  const days = doneDays(logs, item.id);
+  const created = dayOf(item.createdAt);
+  return Array.from({ length: n }, (_, i) => {
+    const day = addDays(now, -(n - 1 - i));
+    return {
+      day,
+      done: days.has(day),
+      off: item.repeat === 'weekdays' && isWeekend(day),
+      before: day < created && !days.has(day),
+    };
+  });
+}
+
+/** The day a repeating habit is next due; a habit without dates is due now. */
+export function dueDay(item: Item, now: Day): Day {
+  return item.planned ?? item.end ?? item.start ?? now;
+}
+
+export function isDue(item: Item, now: Day): boolean {
+  return !!item.repeat && dueDay(item, now) <= now;
+}
+
+/** Days until the habit is due again, for "in 3 days". */
+export function daysUntil(item: Item, now: Day): number {
+  return Math.max(0, diffDays(now, dueDay(item, now)));
+}

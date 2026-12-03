@@ -25,6 +25,8 @@ export interface Item {
   /** How an ongoing item is going, 1 (struggling) to 5 (excellent). */
   rating?: number | null;
   ratedAt?: string | null;
+  /** A task that just needs doing and deliberately stays outside the pyramid (fix the tap). */
+  chore?: boolean;
   sort: number;
   createdAt: string;
   /** Client clock, ISO UTC. The newest write wins when two devices disagree. */

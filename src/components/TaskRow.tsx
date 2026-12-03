@@ -32,7 +32,13 @@ export function TaskRow({
           <span>{item.title || 'Untitled'}</span>
           {item.repeat && <Icon name="repeat" size={13} />}
         </button>
-        {showPaths && <Crumbs ix={ix} item={item} />}
+        {item.chore ? (
+          <span className="crumbs crumbs-chore">
+            <Icon name="chore" size={12} /> Chore
+          </span>
+        ) : (
+          showPaths && <Crumbs ix={ix} item={item} />
+        )}
       </div>
       <div className="row-meta">
         {item.status === 'blocked' && !item.ongoing && <StatusTag status="blocked" />}

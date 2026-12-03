@@ -40,9 +40,22 @@ export function roots(ix: Index): Item[] {
   return childrenOf(ix, null).filter((i) => i.kind === 'goal');
 }
 
-/** Everything that has not been filed under the pyramid yet. */
+/**
+ * A habit: a task that repeats or runs on as a standard to keep, inside the pyramid or not.
+ * Habits live in their own view and stay out of To do. A repeating chore is still a chore.
+ */
+export function isHabit(item: Item): boolean {
+  return item.kind === 'task' && !item.chore && (!!item.repeat || !!item.ongoing);
+}
+
+/** A task that just needs doing. Chores stay outside the pyramid on purpose. */
+export function isChore(item: Item): boolean {
+  return item.kind === 'task' && !!item.chore && item.parentId === null;
+}
+
+/** Everything that has not been filed under the pyramid yet. Chores and habits have a home of their own. */
 export function inbox(ix: Index): Item[] {
-  return childrenOf(ix, null).filter((i) => i.kind !== 'goal');
+  return childrenOf(ix, null).filter((i) => i.kind !== 'goal' && !isChore(i) && !isHabit(i));
 }
 
 /** From the top of the pyramid down to the item itself. */
@@ -155,6 +168,23 @@ export function openTasks(ix: Index, scopeId: string | null): Item[] {
     out.push(it);
   }
   return out;
+}
+
+/** What To do lists: open tasks that move the pyramid, and chores. Habits are left out. */
+export function todoTasks(ix: Index, scopeId: string | null): Item[] {
+  return openTasks(ix, scopeId).filter((t) => !isHabit(t));
+}
+
+/** Habits in the focus, plus the ones outside the pyramid, which belong to every focus. */
+export function habitItems(ix: Index, scopeId: string | null): Item[] {
+  const out: Item[] = [];
+  for (const it of ix.byId.values()) {
+    if (!isHabit(it) || it.status === 'dropped') continue;
+    if (parentOf(ix, it) !== null && !inScope(ix, it, scopeId)) continue;
+    if (hasDroppedAncestor(ix, it)) continue;
+    out.push(it);
+  }
+  return out.sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
 }
 
 export interface TodayBuckets {

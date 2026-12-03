@@ -6,7 +6,7 @@ export type TextSize = 'small' | 'default' | 'large' | 'larger';
 export type Density = 'comfortable' | 'compact';
 export type NoteFont = 'sans' | 'serif' | 'mono';
 /** The views that can be placed and ordered in the menu. */
-export type MenuView = 'pyramid' | 'today' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes';
+export type MenuView = 'pyramid' | 'today' | 'habits' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes';
 
 export interface Settings {
   theme: ThemeChoice;
@@ -22,6 +22,8 @@ export interface Settings {
   menu: MenuView[];
   /** The four views in the iPhone tab bar; the rest go under More. */
   tabs: MenuView[];
+  /** Every view this copy of the settings has seen, so views added later join the menu once. */
+  menuSeen: MenuView[];
   /** 'last' reopens the view that was open last time. */
   startView: MenuView | 'last';
   showCounts: boolean;
@@ -44,7 +46,9 @@ export interface Settings {
   clock: '24h' | '12h';
 }
 
-export const MENU_VIEWS: MenuView[] = ['pyramid', 'today', 'timeline', 'review', 'stats', 'inbox', 'notes'];
+export const MENU_VIEWS: MenuView[] = ['pyramid', 'today', 'habits', 'timeline', 'review', 'stats', 'inbox', 'notes'];
+/** The views that existed before the menu remembered what it had seen. */
+const FIRST_VIEWS: MenuView[] = ['pyramid', 'today', 'timeline', 'review', 'stats', 'inbox', 'notes'];
 
 export const DEFAULT_LEVEL_NAMES: Record<Kind, string> = {
   goal: 'Goal',
@@ -63,7 +67,8 @@ export const DEFAULTS: Settings = {
   reduceMotion: false,
   noteFont: 'sans',
   menu: [...MENU_VIEWS],
-  tabs: ['pyramid', 'today', 'notes', 'inbox'],
+  tabs: ['pyramid', 'today', 'habits', 'notes'],
+  menuSeen: [...MENU_VIEWS],
   startView: 'last',
   showCounts: true,
   openDepth: 2,
@@ -90,6 +95,14 @@ function load(): Settings {
   }
   const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES, ...(saved.levelNames ?? {}) } };
   s.menu = (Array.isArray(s.menu) ? s.menu : DEFAULTS.menu).filter((v) => MENU_VIEWS.includes(v));
+  // A view added in a newer version appears once, right after its neighbour in the default order.
+  const seen = Array.isArray(saved.menuSeen) ? saved.menuSeen : saved.menu ? FIRST_VIEWS : MENU_VIEWS;
+  for (const v of MENU_VIEWS) {
+    if (seen.includes(v) || s.menu.includes(v)) continue;
+    const before = MENU_VIEWS.slice(0, MENU_VIEWS.indexOf(v)).reverse().find((b) => s.menu.includes(b));
+    s.menu.splice(before ? s.menu.indexOf(before) + 1 : 0, 0, v);
+  }
+  s.menuSeen = [...MENU_VIEWS];
   if (!s.menu.length) s.menu = [...DEFAULTS.menu];
   s.tabs = (Array.isArray(s.tabs) ? s.tabs : DEFAULTS.tabs).filter((v) => s.menu.includes(v)).slice(0, 4);
   return s;

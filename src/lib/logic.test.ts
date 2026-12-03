@@ -6,7 +6,8 @@ import { EMPTY_FILTER, applyFilter, comparator, matches, treeFilter, type ItemFi
 import { computeStats, niceMax } from './stats';
 import { Store } from './store';
 import { syncOnce, type Remote } from './syncCore';
-import { inbox, pathOf, progress, rollForward, roots, todayBuckets, visibleRows, weekReview } from './tree';
+import { habitItems, inbox, isChore, isHabit, pathOf, progress, rollForward, roots, todayBuckets, todoTasks, visibleRows, weekReview } from './tree';
+import { habitStats, periodsBetween } from './habits';
 import { childKinds, parentKinds, type Item, type LogEntry, type Note } from './types';
 import { backspaceAtStart, newBlock, numbering, parseLine, pasteLines, shortcut, splitBlock } from './notes';
 import { kindBlocked } from './store';
@@ -176,7 +177,7 @@ describe('today', () => {
   });
 
   it('moves a finished repeating task to its next day and logs the completion', () => {
-    const { store } = device();
+    const { store } = device(Date.now());
     const now = today();
     const t = store.createItem({ title: 'Weekly report', parentId: null, planned: now, repeat: 'weekly' });
     store.toggleDone(t.id);
@@ -383,21 +384,23 @@ describe('statistics', () => {
     return { store: d.store, find };
   }
 
-  it('counts finished tasks, including each time a repeating task was done', () => {
+  it('counts finished tasks, and counts habit ticks with the habits instead', () => {
     const { store } = history();
     const s = computeStats(store.ix, store.logs.values(), null, 'month', '2026-11-30');
-    expect(s.done).toBe(5);
-    expect(s.added).toBe(5);
+    expect(s.done).toBe(3);
+    expect(s.added).toBe(4);
     expect(s.series).toHaveLength(30);
-    expect(s.series.reduce((n, b) => n + b.value, 0)).toBe(5);
+    expect(s.series.reduce((n, b) => n + b.value, 0)).toBe(3);
     expect(s.series.find((b) => b.from === '2026-11-17')!.value).toBe(2);
+    expect(s.mix).toEqual({ goals: 3, chores: 0, unfiled: 0, habits: 2 });
+    expect(s.habits.map((h) => h.item.title)).toEqual(['Weekly mail']);
   });
 
   it('compares with the period before and only counts what falls inside the period', () => {
     const { store } = history();
     const s = computeStats(store.ix, store.logs.values(), null, 'week', '2026-11-25');
-    expect(s.done).toBe(1); // 19 Nov
-    expect(s.donePrev).toBe(4); // 17 and 18 Nov
+    expect(s.done).toBe(0); // only the weekly habit was ticked on 19 Nov
+    expect(s.donePrev).toBe(3); // 17 and 18 Nov
   });
 
   it('measures on-time finishing only for tasks that had a due date', () => {
@@ -410,16 +413,16 @@ describe('statistics', () => {
   it('finds the busiest weekday and the longest run of days', () => {
     const { store } = history();
     const s = computeStats(store.ix, store.logs.values(), null, 'month', '2026-11-30');
-    expect(s.byWeekday).toEqual([0, 2, 2, 1, 0, 0, 0]);
-    expect(s.byHour[12]).toBe(5);
-    expect(s.streak).toEqual({ current: 0, best: 3 });
-    expect(computeStats(store.ix, store.logs.values(), null, 'month', '2026-11-20').streak.current).toBe(3);
+    expect(s.byWeekday).toEqual([0, 2, 1, 0, 0, 0, 0]);
+    expect(s.byHour[12]).toBe(3);
+    expect(s.streak).toEqual({ current: 0, best: 2 });
+    expect(computeStats(store.ix, store.logs.values(), null, 'month', '2026-11-19').streak.current).toBe(2);
   });
 
   it('ranks the branches below the top goal by what got done, and respects a focus', () => {
     const { store, find } = history();
     const s = computeStats(store.ix, store.logs.values(), null, 'month', '2026-11-30');
-    expect(s.branches.map((b) => [b.item.title, b.done])).toEqual([['Wealth', 4], ['Health', 1], ['Happiness', 0]]);
+    expect(s.branches.map((b) => [b.item.title, b.done])).toEqual([['Wealth', 2], ['Health', 1], ['Happiness', 0]]);
     const focused = computeStats(store.ix, store.logs.values(), find('Health').id, 'month', '2026-11-30');
     expect(focused.done).toBe(1);
     expect(focused.status.done).toBe(1);
@@ -436,10 +439,10 @@ describe('statistics', () => {
     const quarter = computeStats(store.ix, store.logs.values(), null, 'quarter', '2026-11-30');
     expect(quarter.series).toHaveLength(13);
     expect(quarter.series[12].to).toBe('2026-11-30');
-    expect(quarter.series.reduce((n, b) => n + b.value, 0)).toBe(5);
+    expect(quarter.series.reduce((n, b) => n + b.value, 0)).toBe(3);
     const year = computeStats(store.ix, store.logs.values(), null, 'year', '2026-11-30');
     expect(year.series.map((b) => b.label).slice(-2)).toEqual(['Oct', 'Nov']);
-    expect(year.series[11].value).toBe(5);
+    expect(year.series[11].value).toBe(3);
   });
 
   it('picks round axis tops that split in two', () => {
@@ -681,5 +684,91 @@ describe('first sign-in', () => {
     await syncOnce(fresh, server.remote);
     expect(fresh.ix.byId.size).toBe(7);
     expect([...fresh.notes.values()][0].title).toBe('Ting jeg skal huske');
+  });
+});
+
+describe('three kinds of task', () => {
+  function setup() {
+    const d = device(Date.parse('2026-12-02T12:00:00'));
+    d.store.seedStarter();
+    const find = (t: string) => [...d.store.items.values()].find((i) => i.title === t)!;
+    const goal = d.store.createItem({ title: 'Send report', parentId: find('Current job').id, kind: 'task' });
+    const chore = d.store.createItem({ title: 'Fix the tap', parentId: null, kind: 'task', chore: true });
+    const loose = d.store.createItem({ title: 'Look into a course', parentId: null, kind: 'task' });
+    const habit = d.store.createItem({ title: 'Stretch', parentId: null, kind: 'task', repeat: 'daily', planned: '2026-12-02' });
+    const standard = d.store.createItem({ title: 'No phone at dinner', parentId: find('Health').id, kind: 'task', ongoing: true, status: 'active' });
+    return { ...d, find, goal, chore, loose, habit, standard };
+  }
+
+  it('keeps habits out of To do and chores and habits out of the inbox', () => {
+    const { store, goal, chore, loose, habit, standard } = setup();
+    const todo = todoTasks(store.ix, null).map((t) => t.id);
+    expect(todo).toEqual(expect.arrayContaining([goal.id, chore.id, loose.id]));
+    expect(todo).not.toContain(habit.id);
+    expect(todo).not.toContain(standard.id);
+    expect(inbox(store.ix).map((i) => i.id)).toEqual([loose.id]);
+    expect(habitItems(store.ix, null).map((h) => h.id).sort()).toEqual([habit.id, standard.id].sort());
+    expect(isChore(chore) && !isHabit(chore) && isHabit(habit) && isHabit(standard)).toBe(true);
+  });
+
+  it('keeps chores out of the pyramid', () => {
+    const { store, find, goal, chore } = setup();
+    store.setChore(goal.id, true);
+    expect(store.items.get(goal.id)!.parentId).toBeNull();
+    expect(isChore(store.items.get(goal.id)!)).toBe(true);
+    store.moveItem(chore.id, find('Health').id);
+    expect(store.items.get(chore.id)!.chore).toBe(false);
+  });
+
+  it('counts streaks per period and lets today\'s tick be undone', () => {
+    const { store, habit, at } = setup();
+    for (const day of ['2026-11-29', '2026-11-30', '2026-12-01']) {
+      at(Date.parse(`${day}T08:00:00`));
+      store.addLog(habit.id, 'Done', 'done');
+    }
+    at(Date.parse('2026-12-02T12:00:00'));
+    const item = () => store.items.get(habit.id)!;
+    // Created on 2 Dec, but the ticks before count: it was kept three days running.
+    expect(habitStats(item(), store.logs.values(), '2026-12-02').current).toBe(3);
+    store.toggleDone(habit.id);
+    let s = habitStats(item(), store.logs.values(), '2026-12-02');
+    expect(s.current).toBe(4);
+    expect(s.doneToday).toBe(true);
+    expect(item().planned).toBe('2026-12-03');
+    store.undoHabitToday(habit.id);
+    s = habitStats(item(), store.logs.values(), '2026-12-02');
+    expect(s.doneToday).toBe(false);
+    expect(s.current).toBe(3);
+    expect(item().planned).toBe('2026-12-02');
+    // A missed day breaks it.
+    expect(habitStats(item(), store.logs.values(), '2026-12-04').current).toBe(0);
+  });
+
+  it('treats a week as one period for a weekly habit', () => {
+    const { store, at } = setup();
+    at(Date.parse('2026-11-02T12:00:00'));
+    const h = store.createItem({ title: 'Long run', parentId: null, kind: 'task', repeat: 'weekly', planned: '2026-11-02' });
+    for (const day of ['2026-11-04', '2026-11-12', '2026-11-13', '2026-11-18']) {
+      at(Date.parse(`${day}T08:00:00`));
+      store.addLog(h.id, 'Done', 'done');
+    }
+    const s = habitStats(h, store.logs.values(), '2026-11-24', 30);
+    // Weeks of 2, 9 and 16 Nov kept; the week of 23 Nov is still open and does not count yet.
+    expect(s.current).toBe(3);
+    expect(s.kept).toBe(3);
+    expect(s.total).toBe(3);
+    expect(periodsBetween('2026-11-02', '2026-11-24', 'weekly')).toHaveLength(4);
+  });
+});
+
+describe('chores and ongoing', () => {
+  it('turns a chore made ongoing into a standard, so it stays in Habits', () => {
+    const { store } = device();
+    const c = store.createItem({ title: 'Keep the garage tidy', parentId: null, kind: 'task', chore: true });
+    store.setOngoing(c.id, true);
+    const after = store.items.get(c.id)!;
+    expect(after.chore).toBe(false);
+    expect(isHabit(after)).toBe(true);
+    expect(habitItems(store.ix, null).map((h) => h.id)).toContain(c.id);
   });
 });
