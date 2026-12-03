@@ -136,7 +136,7 @@ export function Pyramid() {
             const row = (
               <div key={item.id} role="treeitem" aria-level={depth + 1} aria-expanded={hasChildren ? open : undefined}>
                 <div
-                  className={`trow trow-${item.kind}${selectedId === item.id ? ' is-selected' : ''}${isOpen(item) ? '' : ' is-done'}${
+                  className={`trow trow-${item.kind}${depth === 0 ? ' trow-root' : ''}${selectedId === item.id ? ' is-selected' : ''}${isOpen(item) ? '' : ' is-done'}${
                     tf?.context.has(item.id) ? ' is-context' : ''
                   }${
                     drag?.id === item.id ? ' is-dragged' : ''
