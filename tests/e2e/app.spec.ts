@@ -116,3 +116,50 @@ test.describe('phone menu', () => {
     await expect(page.locator('.tabs .tab', { hasText: 'Settings' })).toHaveClass(/is-on/);
   });
 });
+
+test.describe('pull to refresh', () => {
+  test.skip(({ viewport }) => (viewport?.width ?? 1000) >= 760, 'phone only');
+
+  /** Sends touch events to the page, as a finger pulling down from the top would. */
+  const touch = (page: import('@playwright/test').Page, type: string, y: number) =>
+    page.evaluate(
+      ([type, y]) => {
+        const el = document.querySelector('.main')!;
+        const t = new Touch({ identifier: 1, target: el, clientX: 200, clientY: y as number });
+        const list = type === 'touchend' ? [] : [t];
+        el.dispatchEvent(new TouchEvent(type as string, { touches: list, targetTouches: list, changedTouches: [t], bubbles: true, cancelable: true }));
+      },
+      [type, y] as const,
+    );
+
+  test('the page follows the finger, shows the spinner, and springs back on a short pull', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    await touch(page, 'touchstart', 300);
+    await touch(page, 'touchmove', 340);
+    await touch(page, 'touchmove', 380);
+    const ptr = page.getByRole('status').filter({ hasText: /refresh/ });
+    await expect(ptr).toHaveText('Pull to refresh');
+    const moved = await page.locator('.main > .topbar').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+    expect(moved).toBeGreaterThan(20);
+
+    await touch(page, 'touchmove', 600);
+    await expect(ptr).toHaveText('Release to refresh');
+    await touch(page, 'touchmove', 330);
+    await touch(page, 'touchend', 330);
+    await expect(ptr).toHaveCount(0);
+    await expect(page.locator('.main')).not.toHaveClass(/ptr-on/);
+  });
+
+  test('a long pull reloads the app', async ({ page }) => {
+    await openWithSample(page);
+    await touch(page, 'touchstart', 300);
+    await touch(page, 'touchmove', 450);
+    await touch(page, 'touchmove', 650);
+    const reloaded = page.waitForEvent('load');
+    await touch(page, 'touchend', 650);
+    await expect(page.getByRole('status').filter({ hasText: 'Refreshing' })).toBeVisible();
+    await reloaded;
+    await expect(page.locator('.main')).toBeVisible();
+  });
+});
