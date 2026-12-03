@@ -195,3 +195,27 @@ test.describe('pull to refresh', () => {
     await expect(page.locator('.main')).toBeVisible();
   });
 });
+
+test.describe('pyramid outline type', () => {
+  test('no line is bigger or bolder than the line it sits under', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    const rows = await page.locator('.tree [role="treeitem"]').evaluateAll((items) =>
+      items.map((it) => {
+        const t = it.querySelector(':scope > .trow .trow-title') as HTMLElement;
+        const cs = getComputedStyle(t);
+        return { level: Number(it.getAttribute('aria-level')), size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight), title: t.textContent };
+      }),
+    );
+    expect(rows.length).toBeGreaterThan(5);
+    const parents: typeof rows = [];
+    const wrong: string[] = [];
+    for (const r of rows) {
+      parents.length = r.level - 1;
+      const p = parents[r.level - 2];
+      if (p && (r.size > p.size || r.weight > p.weight)) wrong.push(`${r.title} (${r.size}px/${r.weight}) under ${p.title} (${p.size}px/${p.weight})`);
+      parents[r.level - 1] = r;
+    }
+    expect(wrong).toEqual([]);
+  });
+});
