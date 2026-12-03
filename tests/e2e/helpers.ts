@@ -10,6 +10,7 @@ export async function openWithSample(page: Page) {
   await expect(page.locator('.main')).toBeVisible();
   await page.evaluate(`(${seed})()`);
   await page.reload();
+  if (isPhone(page)) await mimicIosQuirks(page);
   await expect(page.locator('.main')).toBeVisible();
 }
 
@@ -44,7 +45,17 @@ export async function goTo(page: Page, label: string) {
 export async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => {
     const w = document.documentElement.clientWidth;
-    const wide = [...document.querySelectorAll<HTMLElement>('.main *, .modal, .modal *, .popover, .popover *')]
+    const scope = '.main, .main *, .detail, .detail *, .modal, .modal *, .popover, .popover *';
+    // A container that can be swiped sideways (content wider than it, and not clipped).
+    // Ones meant to scroll sideways (the timeline, the note toolbar) carry data-scroll-x.
+    const swipeable = [...document.querySelectorAll<HTMLElement>(scope)]
+      .filter((el) => {
+        const ox = getComputedStyle(el).overflowX;
+        return (ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1 && !el.matches('[data-scroll-x]');
+      })
+      .slice(0, 5)
+      .map((el) => `${el.tagName.toLowerCase()}.${el.className} (${el.scrollWidth - el.clientWidth}px)`);
+    const wide = [...document.querySelectorAll<HTMLElement>(scope)]
       .filter((el) => {
         const r = el.getBoundingClientRect();
         if (!r.width || getComputedStyle(el).visibility === 'hidden') return false;
@@ -57,8 +68,22 @@ export async function expectNoSidewaysScroll(page: Page) {
       })
       .slice(0, 5)
       .map((el) => `${el.tagName.toLowerCase()}.${el.className}`);
-    return { scroll: document.documentElement.scrollWidth - w, wide };
+    return { scroll: document.documentElement.scrollWidth - w, wide, swipeable };
   });
   expect(overflow.scroll, 'page scrolls sideways').toBeLessThanOrEqual(0);
   expect(overflow.wide, 'elements wider than the screen').toEqual([]);
+  expect(overflow.swipeable, 'panels that slide sideways').toEqual([]);
+}
+
+/**
+ * Chromium lays some controls out differently from iOS Safari. This adds iOS's habits as
+ * zero-priority rules (like a browser default), so the app's own CSS has to handle them.
+ */
+export async function mimicIosQuirks(page: Page) {
+  await page.addStyleTag({
+    content: `
+      /* iOS date fields keep a built-in minimum width unless the app says otherwise. */
+      :where(input[type='date']) { min-width: 220px; }
+    `,
+  });
 }
