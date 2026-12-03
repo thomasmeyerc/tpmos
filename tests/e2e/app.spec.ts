@@ -266,6 +266,24 @@ test.describe('Focus order', () => {
     await expect.poll(() => focusNames(page)).toEqual(['Current job', 'Health']);
   });
 
+  test('after a drag that ends without a click, the next activation still works', async ({ page }) => {
+    test.skip(isPhone(page), 'mouse only');
+    await openWithSample(page);
+    const item = (name: string) => page.locator('.rail [data-reorder-id]', { hasText: name });
+    const a = (await item('Health').boundingBox())!;
+    const b = (await item('Current job').boundingBox())!;
+    // A drag whose release does not end in a click on any item (as when it lands on another
+    // element): pointer events only, so no click follows.
+    await item('Health').dispatchEvent('pointerdown', { pointerType: 'mouse', button: 0, clientX: a.x + 10, clientY: a.y + a.height / 2, isPrimary: true });
+    await page.evaluate(([x, y]) => window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: x, clientY: y })), [b.x + 10, b.y + b.height + 30]);
+    await page.evaluate(([x, y]) => window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', clientX: x, clientY: y })), [b.x + 10, b.y + b.height + 30]);
+    await expect.poll(() => focusNames(page)).toEqual(['Current job', 'Health']);
+    // A click without a press first: the keyboard (Enter on a focused item).
+    await item('Current job').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.rail .scope.is-on')).toHaveText('Current job');
+  });
+
   test('a quick tap still opens the focus', async ({ page }) => {
     await openWithSample(page);
     const list = isPhone(page) ? '.scopes' : '.rail';

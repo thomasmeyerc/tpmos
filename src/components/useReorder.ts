@@ -87,6 +87,9 @@ export function useReorder(ids: string[], onDone: (ids: string[]) => void) {
     };
     const finish = () => {
       end();
+      // The click that belongs to this release (if any) fires before a timer does; after
+      // that, nothing is left to swallow, whatever element the release landed on.
+      if (active) window.setTimeout(() => (dragged.current = false), 0);
       if (active && liveRef.current) onDone(liveRef.current);
       liveRef.current = null;
       setLive(null);
