@@ -47,6 +47,7 @@ export async function expectNoSidewaysScroll(page: Page) {
     const w = document.documentElement.clientWidth;
     const scope = '.main, .main *, .detail, .detail *, .modal, .modal *, .popover, .popover *';
     // A container that can be swiped sideways (content wider than it, and not clipped).
+    // Ones meant to scroll sideways (the timeline, the note toolbar) carry data-scroll-x.
     const swipeable = [...document.querySelectorAll<HTMLElement>(scope)]
       .filter((el) => {
         const ox = getComputedStyle(el).overflowX;

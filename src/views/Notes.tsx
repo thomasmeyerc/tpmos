@@ -229,7 +229,7 @@ function NoteEditor({ note }: { note: Note }) {
         )}
       </div>
 
-      <div className="notebar" role="toolbar" aria-label="Formatting">
+      <div className="notebar" data-scroll-x role="toolbar" aria-label="Formatting">
         {TYPES.map((t) => (
           <button
             type="button"

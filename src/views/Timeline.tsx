@@ -228,7 +228,7 @@ export function Timeline() {
           Turn on “Without dates” to see every item, then drag across its row to give it dates.
         </Empty>
       ) : (
-        <div className={`sheet tl${edit ? ' is-editing' : ''}`} ref={scroller}>
+        <div className={`sheet tl${edit ? ' is-editing' : ''}`} ref={scroller} data-scroll-x>
           <div className="tl-inner" style={{ width: `calc(var(--tl-label) + ${days * px}px)` }}>
             <div className="tl-head">
               <div className="tl-label tl-corner" />
