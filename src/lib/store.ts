@@ -144,8 +144,10 @@ export class Store {
     if (!cur || !!cur.ongoing === ongoing) return;
     // An ongoing item has no status of its own; it is stored as running so nothing treats it as
     // finished, dropped or blocked. Switching back starts it as not started.
+    // An ongoing task is a standard, which is a habit; a chore made ongoing becomes one too,
+    // so it never drops out of both To do and Habits.
     const patch: Partial<Item> = ongoing
-      ? { ongoing, repeat: null, status: 'active', completedAt: null }
+      ? { ongoing, repeat: null, status: 'active', completedAt: null, chore: false }
       : { ongoing, status: 'todo' };
     this.commit({ items: [this.touch(cur, patch)] });
   }

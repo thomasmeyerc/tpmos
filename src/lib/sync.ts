@@ -102,15 +102,9 @@ const remote: Remote = {
     const full = rows.map(itemToRow);
     try {
       await pushTable('items', full);
-      if (state.needsDbUpdate || store?.meta['chore-unsynced']) {
-        // The column is there now. Send everything again so chores marked meanwhile arrive.
-        set({ needsDbUpdate: false });
-        if (store?.meta['chore-unsynced']) {
-          store.setMeta('chore-unsynced', false);
-          store.markAllDirty();
-          soon(0);
-        }
-      }
+      // The column is there (again): chores marked meanwhile have now been sent in full.
+      if (state.needsDbUpdate) set({ needsDbUpdate: false });
+      if (store?.meta['chore-unsynced']) store.setMeta('chore-unsynced', false);
     } catch (e) {
       // A database set up before chores existed has no chore column. Keep syncing everything
       // else, and ask for the database update in Settings.
@@ -137,6 +131,11 @@ export async function syncNow(): Promise<void> {
   }
   running = true;
   set({ phase: 'syncing', error: null });
+  // Chores marked while the database had no chore column are sent again on every sync until
+  // it has one, even when nothing else changed, so they arrive as soon as the update is run.
+  if (store.meta['chore-unsynced']) {
+    for (const it of store.items.values()) if (it.chore) store.dirtyItems.add(it.id);
+  }
   try {
     await syncOnce(store, remote);
     set({ phase: 'idle', lastSync: new Date().toISOString() });

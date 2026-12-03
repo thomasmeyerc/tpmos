@@ -760,3 +760,15 @@ describe('three kinds of task', () => {
     expect(periodsBetween('2026-11-02', '2026-11-24', 'weekly')).toHaveLength(4);
   });
 });
+
+describe('chores and ongoing', () => {
+  it('turns a chore made ongoing into a standard, so it stays in Habits', () => {
+    const { store } = device();
+    const c = store.createItem({ title: 'Keep the garage tidy', parentId: null, kind: 'task', chore: true });
+    store.setOngoing(c.id, true);
+    const after = store.items.get(c.id)!;
+    expect(after.chore).toBe(false);
+    expect(isHabit(after)).toBe(true);
+    expect(habitItems(store.ix, null).map((h) => h.id)).toContain(c.id);
+  });
+});
