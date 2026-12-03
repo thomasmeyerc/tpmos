@@ -58,6 +58,18 @@ async () => {
       logs.push({ id: `r-${itemId}-${k}`, itemId, kind: 'rating', text: String(v), at, updatedAt: at, deleted: false });
     });
   }
+  // Chores outside the pyramid, and habits with a few weeks of ticks.
+  mk('c1', null, 'task', 'Fix the dripping kitchen tap', { chore: true, createdAt: iso(-12) });
+  mk('c2', null, 'task', 'Clean the gutters', { chore: true, end: day(4) });
+  mk('c3', null, 'task', 'Take out the bins', { chore: true, planned: day(0), repeat: 'weekly' });
+  mk('hb1', null, 'task', 'Stretch for 10 minutes', { repeat: 'daily', planned: day(0), createdAt: iso(-40) });
+  mk('hb2', 'a1', 'task', 'Read 20 pages', { repeat: 'weekdays', planned: day(0), createdAt: iso(-40) });
+  mk('hb3', null, 'task', 'Plan the week', { repeat: 'weekly', planned: day(3), createdAt: iso(-40) });
+  const ticks = { hb1: [1, 2, 3, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 18, 19, 20, 22, 25], hb2: [1, 2, 3, 6, 7, 8, 9, 10, 14, 15, 16, 17], hb3: [4, 11, 18, 32], h1t1: [3, 10, 24] };
+  for (const [itemId, backs] of Object.entries(ticks)) for (const back of backs) {
+    const at = iso(-back);
+    logs.push({ id: `t-${itemId}-${back}`, itemId, kind: 'done', text: 'Done', at, updatedAt: at, deleted: false });
+  }
   const b = (type, text, extra = {}) => ({ id: Math.random().toString(36).slice(2), type, text, indent: 0, checked: false, itemId: null, ...extra });
   const notes = [
     { id: 'n1', title: 'Weekly sync with the customer team', createdAt: iso(-1), updatedAt: iso(0), deleted: false, blocks: [

@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Empty, KindIcon } from '../components/bits';
+import { Empty, Icon, KindIcon } from '../components/bits';
+import { HabitDots, StreakBadge } from '../components/HabitBits';
+import { FREQ_LABEL } from '../lib/habits';
 import { formatHour, getWeekStartsOn, today } from '../lib/dates';
 import { computeStats, niceMax, RANGE_LABEL, type Range } from '../lib/stats';
 import { RATING_LABEL, STATUS_LABEL, type Status } from '../lib/types';
@@ -146,6 +148,13 @@ function Tile({ label, value, note, hero = false }: { label: string; value: stri
   );
 }
 
+const MIX: { key: 'goals' | 'chores' | 'unfiled' | 'habits'; label: string }[] = [
+  { key: 'goals', label: 'For the pyramid' },
+  { key: 'chores', label: 'Chores' },
+  { key: 'unfiled', label: 'Not filed' },
+  { key: 'habits', label: 'Habit check-ins' },
+];
+
 /** Order chosen so red and green never touch, which keeps the bar readable without colour vision. */
 const STATUS_ORDER: Status[] = ['done', 'active', 'todo', 'blocked'];
 
@@ -166,6 +175,7 @@ export function Stats() {
   const enough = s.done >= ENOUGH;
   const counted = STATUS_ORDER.reduce((n, k) => n + s.status[k], 0);
   const maxBranch = Math.max(1, ...s.branches.map((b) => b.done));
+  const mixTotal = s.mix.goals + s.mix.chores + s.mix.unfiled + s.mix.habits;
   const everyLabel = range === 'month' ? 5 : range === 'quarter' ? 3 : range === 'year' ? 2 : 1;
 
   // Working hours with a little room either side, widened when something was finished outside them.
@@ -176,7 +186,7 @@ export function Stats() {
 
   return (
     <div className="view view-wide stats">
-      <ViewHead title="Statistics" summary="What got done, where the pyramid is moving, and when you finish things.">
+      <ViewHead title="Statistics" summary="What got done, how much of it moved your goals, how your habits hold up, and when you finish things.">
         <div className="seg seg-small" role="radiogroup" aria-label="Period">
           {RANGES.map((r) => (
             <button
@@ -225,9 +235,9 @@ export function Stats() {
           note={s.onTime.total ? `${s.onTime.met} of ${tasks(s.onTime.total)} with a due date` : 'No finished task had a due date'}
         />
         <Tile
-          label="Days in a row with a task done"
-          value={String(s.streak.current)}
-          note={`Longest run: ${s.streak.best} ${s.streak.best === 1 ? 'day' : 'days'}`}
+          label="Done toward your goals"
+          value={s.done ? `${Math.round((s.mix.goals / s.done) * 100)}%` : 'None yet'}
+          note={s.done ? `${s.mix.goals} for the pyramid, ${s.mix.chores} ${s.mix.chores === 1 ? 'chore' : 'chores'}${s.mix.unfiled ? `, ${s.mix.unfiled} unfiled` : ''}` : 'Finish a task to see the split'}
         />
         <Tile
           label="Typical time to finish a task"
@@ -244,6 +254,77 @@ export function Stats() {
       >
         <Columns data={s.series} everyLabel={everyLabel} />
       </ChartCard>
+
+      <ChartCard
+        title="Where your effort went"
+        note={[
+          'What you ticked off in the period: tasks that move the pyramid, chores that just needed doing, and habit check-ins.',
+          s.chores.open
+            ? `${s.chores.open} ${s.chores.open === 1 ? 'chore is' : 'chores are'} open${s.chores.oldestDays ? `, the oldest for ${s.chores.oldestDays} ${s.chores.oldestDays === 1 ? 'day' : 'days'}` : ''}.`
+            : 'No chores are waiting.',
+        ].join(' ')}
+        columns={['Kind', 'Done']}
+        table={MIX.map((m): [string, number] => [m.label, s.mix[m.key]])}
+      >
+        {mixTotal ? (
+          <>
+            <div className="split" role="img" aria-label={MIX.map((m) => `${m.label}: ${s.mix[m.key]}`).join(', ')}>
+              {MIX.filter((m) => s.mix[m.key] > 0).map((m) => (
+                <span key={m.key} className={`split-mix-${m.key}`} style={{ flexGrow: s.mix[m.key] }} title={`${m.label}: ${s.mix[m.key]}`}>
+                  {s.mix[m.key] / mixTotal > 0.07 ? s.mix[m.key] : ''}
+                </span>
+              ))}
+            </div>
+            <ul className="legend">
+              {MIX.filter((m) => m.key !== 'unfiled' || s.mix.unfiled > 0).map((m) => (
+                <li key={m.key}>
+                  <i className={`split-mix-${m.key}`} />
+                  {m.label}
+                  <strong>{s.mix[m.key]}</strong>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="chart-empty">Nothing ticked off in this period yet.</p>
+        )}
+      </ChartCard>
+
+      {s.habits.length > 0 && (
+        <ChartCard
+          title="How your habits hold up"
+          note={
+            s.habitKept.total
+              ? `Kept ${s.habitKept.kept} of ${s.habitKept.total} times in the period (${Math.round((s.habitKept.kept / s.habitKept.total) * 100)}%). A weekly habit counts once a week, a daily one once a day. The dots are the last 14 days.`
+              : 'The share kept shows once a habit has had a full day, week or month.'
+          }
+          columns={['Habit', 'Kept in the period']}
+          table={s.habits.map((h) => [
+            h.item.title,
+            h.s.rate === null ? 'New' : `${Math.round(h.s.rate * 100)}% (${h.s.kept} of ${h.s.total}), streak ${h.s.current}, best ${h.s.best}`,
+          ])}
+        >
+          <ul className="ranks habit-ranks">
+            {s.habits.map((h) => (
+              <li key={h.item.id}>
+                <button type="button" className="rank-name" onClick={() => openItem(h.item.id)}>
+                  <Icon name="habit" size={16} />
+                  <span>{h.item.title}</span>
+                  <em className="rank-freq">{FREQ_LABEL[h.item.repeat!]}</em>
+                </button>
+                <div className="rank-bar" title={`${h.item.title}: ${h.s.rate === null ? 'new' : `${Math.round(h.s.rate * 100)}% kept`}`}>
+                  <i style={{ width: `${(h.s.rate ?? 0) * 100}%` }} />
+                  <b>{h.s.rate === null ? 'New' : `${Math.round(h.s.rate * 100)}%`}</b>
+                </div>
+                <span className="rank-share habit-rank-meta">
+                  <HabitDots item={h.item} logs={logs.values()} now={now} />
+                  <StreakBadge s={h.s} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </ChartCard>
+      )}
 
       <ChartCard
         title={s.branchParent ? `Where “${s.branchParent.title}” is moving` : 'Where the pyramid is moving'}
@@ -345,7 +426,7 @@ export function Stats() {
           note={
             rated.length
               ? `${rated.filter((i) => i.rating! >= 4).length} of ${ongoing.length} going well or better. The columns show the last check-ins, oldest on the left.`
-              : 'None of them is rated yet. Rate them from their details, To do or the weekly review.'
+              : 'None of them is rated yet. Rate them in Habits, the weekly review or their details.'
           }
           columns={['Item', 'Current rating']}
           table={ongoing.map((i) => [i.title, i.rating ? `${i.rating} of 5, ${RATING_LABEL[i.rating].toLowerCase()}` : 'Not rated'])}
@@ -375,6 +456,11 @@ export function Stats() {
                   <button type="button" className="row-title" onClick={() => openItem(item.id)}>
                     <span>{item.title}</span>
                   </button>
+                  {item.chore && (
+                    <span className="crumbs crumbs-chore">
+                      <Icon name="chore" size={12} /> Chore
+                    </span>
+                  )}
                 </div>
                 <div className="row-meta">
                   <span className="chip">{days === 0 ? 'Added today' : `${days} ${days === 1 ? 'day' : 'days'}`}</span>

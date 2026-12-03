@@ -62,6 +62,8 @@ export interface ItemRow {
   ongoing: boolean;
   rating: number | null;
   rated_at: string | null;
+  /** Missing on a database that has not had the chore column added yet. */
+  chore?: boolean;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -100,6 +102,7 @@ export function itemToRow(i: Item): ItemRow {
     ongoing: !!i.ongoing,
     rating: i.rating ?? null,
     rated_at: i.ratedAt ?? null,
+    chore: !!i.chore,
     sort_order: i.sort,
     created_at: i.createdAt,
     updated_at: i.updatedAt,
@@ -124,6 +127,7 @@ export function itemFromRow(r: ItemRow): Item {
     ongoing: !!r.ongoing,
     rating: r.rating ?? null,
     ratedAt: r.rated_at ? iso(r.rated_at) : null,
+    chore: !!r.chore,
     sort: r.sort_order,
     createdAt: iso(r.created_at),
     updatedAt: iso(r.updated_at),

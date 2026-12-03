@@ -1,4 +1,4 @@
-import { dayOf, today } from './dates';
+import { addDays, dayOf, diffDays } from './dates';
 import { MemoryPersistence, type Persistence, type Rows } from './db';
 import { newBlock } from './notes';
 import {
@@ -11,7 +11,7 @@ import {
   rollForward,
   type Index,
 } from './tree';
-import type { Item, Kind, LogEntry, LogKind, Note, Status } from './types';
+import type { Day, Item, Kind, LogEntry, LogKind, Note, Status } from './types';
 
 export interface Snapshot {
   items: Map<string, Item>;
@@ -186,7 +186,7 @@ export class Store {
         updatedAt: stamp,
         deleted: false,
       };
-      this.commit({ items: [this.touch(cur, { ...rollForward(cur, today()), status: 'todo' })], logs: [log] });
+      this.commit({ items: [this.touch(cur, { ...rollForward(cur, dayOf(stamp)), status: 'todo' })], logs: [log] });
       return;
     }
     this.commit({ items: [this.touch(cur, { status, completedAt: status === 'done' ? stamp : null })] });
@@ -213,8 +213,46 @@ export class Store {
       const target = this.ix.byId.get(parentId);
       if (!target || target.kind === 'task' || isUnder(this.ix, target, id)) return false;
     }
-    this.commit({ items: [this.touch(cur, { parentId, sort: nextSort(this.ix, parentId) })] });
+    // Filing a chore under the pyramid makes it an ordinary task: chores stay outside.
+    const patch: Partial<Item> = { parentId, sort: nextSort(this.ix, parentId) };
+    if (parentId && cur.chore) patch.chore = false;
+    this.commit({ items: [this.touch(cur, patch)] });
     return true;
+  }
+
+  /**
+   * Makes a task a chore (outside the pyramid, it just needs doing) or takes the mark off. A
+   * chore leaves the pyramid and stops being an ongoing standard.
+   */
+  setChore(id: string, chore: boolean) {
+    const cur = this.items.get(id);
+    if (!cur || cur.kind !== 'task' || !!cur.chore === chore) return;
+    const patch: Partial<Item> = chore
+      ? { chore, parentId: null, sort: nextSort(this.ix, null), ongoing: false, rating: null, ratedAt: null }
+      : { chore };
+    if (chore && cur.ongoing) patch.status = 'todo';
+    this.commit({ items: [this.touch(cur, patch)] });
+  }
+
+  /**
+   * Takes back today's tick on a repeating habit: removes the logged completion and moves its
+   * dates back so it is due today again.
+   */
+  undoHabitToday(id: string) {
+    const cur = this.items.get(id);
+    if (!cur || !cur.repeat) return;
+    const now = dayOf(this.clock().toISOString());
+    const log = [...this.logs.values()]
+      .filter((l) => !l.deleted && l.itemId === id && l.kind === 'done' && dayOf(l.at) === now)
+      .sort((a, b) => b.at.localeCompare(a.at))[0];
+    if (!log) return;
+    const base = cur.planned ?? cur.end ?? cur.start;
+    const shift = base && base > now ? diffDays(base, now) : 0;
+    const move = (d: Day | null) => (d ? addDays(d, shift) : d);
+    this.commit({
+      items: [this.touch(cur, { start: move(cur.start), end: move(cur.end), planned: move(cur.planned) })],
+      logs: [{ ...log, deleted: true, updatedAt: this.nextStamp(log.updatedAt) }],
+    });
   }
 
   /**
@@ -230,7 +268,8 @@ export class Store {
     const changed: Item[] = [];
     order.forEach((s, i) => {
       if (s.id === id) {
-        if (s.sort !== i || (cur.parentId ?? null) !== parentId) changed.push(this.touch(s, { parentId, sort: i }));
+        if (s.sort !== i || (cur.parentId ?? null) !== parentId)
+          changed.push(this.touch(s, parentId && s.chore ? { parentId, sort: i, chore: false } : { parentId, sort: i }));
       } else if (s.sort !== i) changed.push(this.touch(s, { sort: i }));
     });
     this.commit({ items: changed });

@@ -15,7 +15,9 @@ import {
   weekStart,
 } from '../lib/dates';
 import { logsFor } from '../lib/store';
-import { childrenOf, defaultChildKind, pathOf, progress } from '../lib/tree';
+import { childrenOf, defaultChildKind, isHabit, pathOf, progress } from '../lib/tree';
+import { habitStats, periodWord } from '../lib/habits';
+import { HabitDots } from './HabitBits';
 import {
   KIND_LABEL,
   REPEAT_LABEL,
@@ -156,6 +158,33 @@ function QuickDates({ item }: { item: Item }) {
   );
 }
 
+/** How a repeating habit is going: streaks, the share kept and the last two weeks. */
+function HabitPanel({ item }: { item: Item }) {
+  const { logs } = useData();
+  const now = today();
+  const s = habitStats(item, logs.values(), now);
+  return (
+    <div className="group habit-panel">
+      <div className="group-label">How it is going</div>
+      <div className="habit-panel-nums">
+        <div>
+          <strong>{s.current}</strong>
+          <span>{periodWord(s.repeat, s.current)} in a row</span>
+        </div>
+        <div>
+          <strong>{s.best}</strong>
+          <span>best streak</span>
+        </div>
+        <div>
+          <strong>{s.rate === null ? 'New' : `${Math.round(s.rate * 100)}%`}</strong>
+          <span>kept, last 30 days</span>
+        </div>
+      </div>
+      <HabitDots item={item} logs={logs.values()} now={now} />
+    </div>
+  );
+}
+
 export function Detail({ item }: { item: Item }) {
   const { ix, logs } = useData();
   const [moving, setMoving] = useState(false);
@@ -240,6 +269,60 @@ export function Detail({ item }: { item: Item }) {
             }
           }}
         />
+
+        {isTask && (
+          <div className="group">
+            <div className="group-label">What kind of task</div>
+            <div className="seg seg-small" role="radiogroup" aria-label="What kind of task">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!item.chore && !isHabit(item)}
+                className={`seg-btn${!item.chore && !isHabit(item) ? ' is-on' : ''}`}
+                onClick={() => {
+                  store.setChore(item.id, false);
+                  if (item.ongoing) store.setOngoing(item.id, false);
+                  if (item.repeat) patch({ repeat: null });
+                  if (!item.parentId) setMoving(true);
+                }}
+              >
+                <Icon name="pyramid" size={15} /> For a goal
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!!item.chore}
+                className={`seg-btn${item.chore ? ' is-on' : ''}`}
+                onClick={() => store.setChore(item.id, true)}
+              >
+                <Icon name="chore" size={15} /> Chore
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isHabit(item)}
+                className={`seg-btn${isHabit(item) ? ' is-on' : ''}`}
+                onClick={() => {
+                  store.setChore(item.id, false);
+                  if (!item.repeat && !item.ongoing) patch({ repeat: 'daily', planned: item.planned ?? now });
+                }}
+              >
+                <Icon name="habit" size={15} /> Habit
+              </button>
+            </div>
+            <p className="hint">
+              {item.chore
+                ? 'Just needs doing. Stays outside the pyramid and shows in To do.'
+                : isHabit(item)
+                  ? 'Runs in the background. Shows in Habits, not in To do. Choose how often under Repeat, or make it ongoing to rate it.'
+                  : item.parentId
+                    ? 'Moves the pyramid forward. Shows in To do with what it serves.'
+                    : 'Not filed yet. Give it a place in the pyramid, or make it a chore.'}
+            </p>
+          </div>
+        )}
+
+        {isTask && item.repeat && !item.chore && !item.ongoing && <HabitPanel item={item} />}
 
         {/* An ongoing item has no status: it is never started or done, only rated. */}
         {!item.ongoing && (
@@ -328,7 +411,7 @@ export function Detail({ item }: { item: Item }) {
           </div>
         )}
 
-        {!item.ongoing && <QuickDates item={item} />}
+        {!item.ongoing && !isHabit(item) && <QuickDates item={item} />}
 
         {item.ongoing ? (
           <div className="group dates">

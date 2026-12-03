@@ -4649,3 +4649,273 @@ button.bead::after {
     animation: none;
   }
 }
+
+/* ---------- task kinds: chores and habits ---------- */
+
+.crumbs-chore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.todo-show .seg-btn,
+.seg-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.seg-count {
+  margin-left: 6px;
+  opacity: 0.65;
+  font-weight: 500;
+}
+
+.section-hint {
+  margin: -4px 0 0;
+  font-size: calc(12.5px * var(--ts));
+  color: var(--ink-3);
+}
+
+.habit-add select {
+  flex: none;
+  max-width: 42%;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: calc(13px * var(--ts));
+}
+
+.htiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.htile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+
+.htile-label {
+  font-size: calc(12.5px * var(--ts));
+  color: var(--ink-2);
+}
+
+.htile strong {
+  font-size: calc(24px * var(--ts));
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.htile-note {
+  font-size: calc(12px * var(--ts));
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hbar {
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+.hbar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--done);
+}
+
+.check-round {
+  border-radius: 50%;
+}
+
+.hrow.is-kept .row-title {
+  color: var(--ink-3);
+}
+
+.hrow-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  font-size: calc(12.5px * var(--ts));
+  color: var(--ink-3);
+}
+
+.hrow-sub .crumbs {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hrow-late {
+  color: var(--alert);
+}
+
+.hrow-meta {
+  gap: 10px;
+}
+
+.hdots {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.hdots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+}
+
+.hdots i.is-done {
+  border-color: var(--done);
+  background: var(--done);
+}
+
+.hdots i.is-off {
+  border-color: transparent;
+  background: var(--sunken);
+}
+
+.hdots i.is-today {
+  outline: 1.5px solid var(--ink-3);
+  outline-offset: 1.5px;
+}
+
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 34px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: var(--now-tint);
+  color: var(--now-ink);
+  font-size: calc(12.5px * var(--ts));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.habit-panel-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.habit-panel-nums div {
+  display: flex;
+  flex-direction: column;
+}
+
+.habit-panel-nums strong {
+  font-size: calc(20px * var(--ts));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.habit-panel-nums span {
+  font-size: calc(12px * var(--ts));
+  color: var(--ink-3);
+}
+
+.habit-panel .hdots {
+  margin-top: 6px;
+}
+
+.split-mix-goals {
+  background: var(--series);
+  color: #fff;
+}
+
+.split-mix-chores {
+  background: var(--quiet);
+  color: #10151c;
+}
+
+.split-mix-unfiled {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.split-mix-habits {
+  background: var(--done);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .split-mix-goals,
+:root[data-theme="dark"] .split-mix-habits {
+  color: #10151c;
+}
+
+.habit-ranks li {
+  grid-template-columns: minmax(120px, 240px) minmax(0, 1fr) auto;
+}
+
+.rank-freq {
+  flex: none;
+  font-style: normal;
+  font-size: calc(12px * var(--ts));
+  color: var(--ink-3);
+}
+
+.habit-rank-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .htiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .htile {
+    padding: 10px;
+  }
+
+  .htile strong {
+    font-size: calc(20px * var(--ts));
+  }
+
+  /* On a phone the dots give way to the title; the streak stays at the end of the row. */
+  .row.hrow {
+    flex-wrap: nowrap;
+  }
+
+  .hrow .row-meta {
+    flex-basis: auto;
+    padding-left: 0;
+  }
+
+  .hrow .hdots {
+    display: none;
+  }
+
+  .habit-ranks li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.habit-ranks .rank-name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
