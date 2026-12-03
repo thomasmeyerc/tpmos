@@ -1763,6 +1763,7 @@ body.is-dragging * {
   flex-direction: column;
   gap: 12px;
   width: min(540px, 100%);
+  min-width: 0;
   max-height: min(640px, 84dvh);
   padding: 16px;
   border-radius: 14px;
@@ -2226,7 +2227,8 @@ body.is-dragging * {
 
 .kindpick {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* minmax(0, …) lets the five buttons shrink, so long labels never push the dialog off a phone screen. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -2241,6 +2243,10 @@ body.is-dragging * {
   font-size: calc(12.5px * var(--ts));
   font-weight: 600;
   color: var(--ink-2);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kindpick-opt .kind {
@@ -3251,8 +3257,8 @@ button.bead::after {
   padding: 0;
   border: 0;
   background: none;
-  font: 700 calc(28px * var(--ts))/1.15 var(--display);
-  letter-spacing: -0.02em;
+  font: 650 calc(20px * var(--ts))/1.25 var(--display);
+  letter-spacing: -0.01em;
   outline: none;
 }
 

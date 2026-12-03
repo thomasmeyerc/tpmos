@@ -56,6 +56,8 @@ function NoteEditor({ note }: { note: Note }) {
   const [blocks, setBlocks] = useState<NoteBlock[]>(note.blocks.length ? note.blocks : [newBlock()]);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [converting, setConverting] = useState<NoteBlock | null>(null);
+  /** Making an item from the note's title rather than from one of its lines. */
+  const [convertingTitle, setConvertingTitle] = useState(false);
   const [emojiAnchor, setEmojiAnchor] = useState<HTMLElement | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
@@ -186,6 +188,10 @@ function NoteEditor({ note }: { note: Note }) {
 
   const numbers = numbering(blocks);
   const linkFor = (b: NoteBlock) => (b.itemId ? ix.byId.get(b.itemId) : undefined);
+  // Make item works on the line you are in; with no usable line (only a title written, or the
+  // cursor in the title), it makes the item from the title.
+  const lineReady = !!active && !!active.text.trim() && !linkFor(active);
+  const titleReady = !!title.trim();
   /** Keeps the cursor in the note when a toolbar button is pressed. */
   const keep = { onPointerDown: (e: React.PointerEvent) => e.preventDefault() };
 
@@ -260,9 +266,12 @@ function NoteEditor({ note }: { note: Note }) {
         <button
           type="button"
           className="btn btn-small"
-          disabled={!active || !active.text.trim() || !!linkFor(active)}
+          disabled={!lineReady && !titleReady}
           {...keep}
-          onClick={() => active && setConverting(active)}
+          onClick={() => {
+            if (lineReady && active) setConverting(active);
+            else if (titleReady) setConvertingTitle(true);
+          }}
         >
           <Icon name="pyramid" size={15} /> Make item
         </button>
@@ -274,6 +283,11 @@ function NoteEditor({ note }: { note: Note }) {
         placeholder="Title"
         aria-label="Title"
         autoFocus={!note.title && blocks.length === 1 && !blocks[0].text}
+        onFocus={() => {
+          // The title counts as the place you are in, so Make item takes it.
+          lastFocus.current = null;
+          setFocusId(null);
+        }}
         onChange={(e) => {
           setTitle(e.target.value);
           schedule();
@@ -400,6 +414,16 @@ function NoteEditor({ note }: { note: Note }) {
           </div>
           <p className="hint emoji-hint">All emoji: Control-Command-Space on the Mac, the emoji key on iPhone.</p>
         </Popover>
+      )}
+
+      {convertingTitle && (
+        <NewItemDialog
+          heading="Make an item from this note"
+          initialTitle={title.replace(/\s+/g, ' ').trim()}
+          initialKind="task"
+          confirm="Make item"
+          onClose={() => setConvertingTitle(false)}
+        />
       )}
 
       {converting && (
