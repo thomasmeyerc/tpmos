@@ -21,6 +21,22 @@ test.describe('every screen', () => {
   }
 });
 
+test.describe('item panel', () => {
+  // One of each kind from the sample data: a habit, a standard, a chore, a goal task, a goal.
+  for (const title of ['Stretch for 10 minutes', "Don't snack on weekdays", 'Fix the dripping kitchen tap', 'Send the survey summary to the team', 'Book physio check']) {
+    test(`${title} opens without sliding sideways`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await openWithSample(page);
+      await page.getByRole('button', { name: /Jump to/ }).first().click();
+      await page.keyboard.type(title.slice(0, 14));
+      await page.getByRole('option', { name: new RegExp(title.slice(0, 14).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
+      await expect(page.locator('.detail .detail-title')).toHaveValue(title);
+      await expectNoSidewaysScroll(page);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
 test.describe('To do', () => {
   test('lists goal tasks and chores, never habits', async ({ page }) => {
     await openWithSample(page);

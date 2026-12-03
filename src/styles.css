@@ -248,6 +248,8 @@ h2 {
 
 .main {
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
   min-width: 0;
   /* A column, so the watermark can sit at the very bottom even when a page is short. */
   display: flex;
@@ -1207,6 +1209,9 @@ body.is-dragging * {
   background: var(--surface);
   border-left: 1px solid var(--line);
   overflow-y: auto;
+  /* The panel only scrolls up and down; nothing inside may make it slide sideways. */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
 }
 
 .detail-head {
@@ -1309,8 +1314,23 @@ body.is-dragging * {
 
 .dates {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): a column may shrink below its content, so a date field never widens the panel. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
+}
+
+/* iOS Safari gives date fields a built-in minimum width that ignores the layout. Without the
+   native look they take the width they are given; the min-height keeps an empty one tall. */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.6em;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 .datefield {
