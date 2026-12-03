@@ -97,6 +97,22 @@ test.describe('Notes', () => {
   });
 });
 
+test.describe('Notes, title after a line', () => {
+  test('Make item takes the title when it was tapped after a line lost focus', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    if (await page.locator('.noteed-back').isVisible()) await page.locator('.noteed-back').click();
+    await page.getByRole('button', { name: /New note/ }).filter({ visible: true }).first().click();
+    await page.locator('.noteed-title').fill('Plan the garden');
+    await page.getByLabel('Line 1').fill('Buy seeds');
+    // Leave the line first, so no line has focus when the title is tapped (and not typed in).
+    await page.getByLabel('Line 1').blur();
+    await page.locator('.noteed-title').click();
+    await page.getByRole('button', { name: 'Make item' }).click();
+    await expect(page.getByRole('dialog').getByRole('textbox').first()).toHaveValue('Plan the garden');
+  });
+});
+
 test.describe('phone menu', () => {
   test.skip(({ viewport }) => (viewport?.width ?? 1000) >= 760, 'phone only');
 
