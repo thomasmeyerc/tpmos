@@ -4925,3 +4925,28 @@ button.bead::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- phone More menu: app pages ---------- */
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+.menu-text small .syncdot {
+  display: inline-block;
+  margin-right: 3px;
+  vertical-align: 1px;
+}
+
+/* Sync needs attention: a dot on the More tab, where Settings now lives. */
+.tab-dot {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--paper);
+  box-sizing: content-box;
+}

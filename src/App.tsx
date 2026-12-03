@@ -41,6 +41,9 @@ const NAV_ALL: NavItem[] = [
 
 const navItem = (v: MenuView) => NAV_ALL.find((n) => n.view === v)!;
 
+/** Pages about the app itself, reached from the More menu on the phone. */
+const APP_VIEWS: View[] = ['about', 'settings'];
+
 function syncLabel(sync: SyncState, pending: number): { text: string; tone: 'ok' | 'wait' | 'bad' | 'off' } {
   if (!syncConfigured) return { text: 'On this device only', tone: 'off' };
   switch (sync.phase) {
@@ -253,6 +256,8 @@ export function App() {
         <button
           type="button"
           className={`navbtn${ui.view === 'settings' ? ' is-on' : ''}`}
+          aria-current={ui.view === 'settings' ? 'page' : undefined}
+          aria-label={`Settings. ${status.text}`}
           onClick={() => (syncConfigured && !sync.email ? goToSync() : go('settings'))}
         >
           <span className={`syncdot syncdot-${status.tone}`} aria-hidden="true" />
@@ -271,20 +276,9 @@ export function App() {
               Sign in
             </button>
           )}
+          {/* How it works and Settings live in the More menu on the phone; only search stays here. */}
           <button type="button" className="topbar-btn" onClick={openJump} aria-label="Jump to a place in the pyramid">
             <Icon name="search" size={22} />
-          </button>
-          <button type="button" className="topbar-btn" onClick={() => go('about')} aria-label="How the pyramid works">
-            <Icon name="info" size={22} />
-          </button>
-          <button
-            type="button"
-            className="topbar-btn"
-            onClick={() => (syncConfigured && !sync.email ? goToSync() : go('settings'))}
-            aria-label={`${status.text}. Open settings`}
-          >
-            <span className={`syncdot syncdot-${status.tone}`} aria-hidden="true" />
-            <Icon name="settings" size={22} />
           </button>
         </div>
         {!empty && !standalone && <div className="scopes">{scopes}</div>}
@@ -327,7 +321,7 @@ export function App() {
       <nav
         className="tabs"
         aria-label="Main"
-        style={{ gridTemplateColumns: `repeat(${NAV.filter((n) => TABS.includes(n.view)).length + (MORE.length ? 1 : 0)}, 1fr)` }}
+        style={{ gridTemplateColumns: `repeat(${NAV.filter((n) => TABS.includes(n.view)).length + 1}, 1fr)` }}
       >
         {NAV.filter((n) => TABS.includes(n.view)).map((n) => (
           <button
@@ -347,20 +341,26 @@ export function App() {
             {n.short ?? n.label}
           </button>
         ))}
-        {MORE.length > 0 && (
         <button
           type="button"
-          className={`tab${MORE.includes(ui.view) ? ' is-on' : ''}`}
+          className={`tab${MORE.includes(ui.view) || APP_VIEWS.includes(ui.view) ? ' is-on' : ''}`}
           aria-haspopup="menu"
           aria-expanded={!!moreAnchor}
+          aria-label={status.tone === 'bad' || status.tone === 'wait' ? `More. ${status.text}` : undefined}
           onClick={(e) => setMoreAnchor(moreAnchor ? null : e.currentTarget)}
         >
           <span className="tab-icon">
             <Icon name="more" size={22} />
+            {(status.tone === 'bad' || status.tone === 'wait') && <span className={`tab-dot syncdot-${status.tone}`} aria-hidden="true" />}
           </span>
-          {MORE.includes(ui.view) ? navItem(ui.view as MenuView).short ?? navItem(ui.view as MenuView).label : 'More'}
+          {MORE.includes(ui.view)
+            ? navItem(ui.view as MenuView).short ?? navItem(ui.view as MenuView).label
+            : ui.view === 'about'
+              ? 'Help'
+              : ui.view === 'settings'
+                ? 'Settings'
+                : 'More'}
         </button>
-        )}
       </nav>
       {moreAnchor && (
         <Popover anchor={moreAnchor} label="More views" onClose={() => setMoreAnchor(null)}>
@@ -383,6 +383,43 @@ export function App() {
               {ui.view === n.view && <Icon name="check" size={16} />}
             </button>
           ))}
+          {NAV.some((n) => MORE.includes(n.view)) && <div className="menu-sep" role="separator" />}
+          <button
+            type="button"
+            role="menuitem"
+            className={`menu-opt${ui.view === 'about' ? ' is-on' : ''}`}
+            onClick={() => {
+              openItem(null);
+              go('about');
+              setMoreAnchor(null);
+            }}
+          >
+            <Icon name="info" size={20} />
+            <span className="menu-text">
+              <strong>How it works</strong>
+            </span>
+            {ui.view === 'about' && <Icon name="check" size={16} />}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={`menu-opt${ui.view === 'settings' ? ' is-on' : ''}`}
+            onClick={() => {
+              openItem(null);
+              if (syncConfigured && !sync.email) goToSync();
+              else go('settings');
+              setMoreAnchor(null);
+            }}
+          >
+            <Icon name="settings" size={20} />
+            <span className="menu-text">
+              <strong>Settings</strong>
+              <small>
+                <span className={`syncdot syncdot-${status.tone}`} aria-hidden="true" /> {status.text}
+              </small>
+            </span>
+            {ui.view === 'settings' && <Icon name="check" size={16} />}
+          </button>
         </Popover>
       )}
     </div>
