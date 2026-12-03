@@ -348,10 +348,6 @@ h2 {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.scope.is-on {
-  box-shadow: inset 3px 0 0 var(--now), inset 0 0 0 1px var(--line);
-}
-
 .navcount {
   font-size: calc(12.5px * var(--ts));
   font-weight: 600;
@@ -4471,10 +4467,16 @@ button.bead::after {
     box-shadow: inset 0 0 0 1px var(--line);
   }
 
+  /* Focus stays neutral; the accent colour is kept for what needs attention. */
   .scopes .scope.is-on {
-    background: var(--now-tint);
-    color: var(--now-ink);
-    box-shadow: inset 0 0 0 1.5px var(--now);
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+  }
+
+  .scopes .scope.is-on .kind,
+  .scopes .scope.is-on .icon {
+    color: var(--paper);
   }
 
   .view {
