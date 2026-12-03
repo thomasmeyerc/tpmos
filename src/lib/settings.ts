@@ -35,6 +35,8 @@ export interface Settings {
   /** The path to the top under each task in lists. */
   showPaths: boolean;
   levelNames: Record<Kind, string>;
+  /** The Focus shortcuts in the order dragged into; newly pinned ones follow the rest. */
+  pinOrder: string[];
 
   /** How many days ahead To do looks. */
   horizon: number;
@@ -76,6 +78,7 @@ export const DEFAULTS: Settings = {
   showProgress: true,
   showPaths: true,
   levelNames: { ...DEFAULT_LEVEL_NAMES },
+  pinOrder: [],
   horizon: 7,
   showDoneToday: true,
   checkInDays: 7,
@@ -94,6 +97,7 @@ function load(): Settings {
     // Settings are a convenience; defaults are used without them.
   }
   const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES, ...(saved.levelNames ?? {}) } };
+  s.pinOrder = Array.isArray(s.pinOrder) ? s.pinOrder.filter((x) => typeof x === 'string') : [];
   s.menu = (Array.isArray(s.menu) ? s.menu : DEFAULTS.menu).filter((v) => MENU_VIEWS.includes(v));
   // A view added in a newer version appears once, right after its neighbour in the default order.
   const seen = Array.isArray(saved.menuSeen) ? saved.menuSeen : saved.menu ? FIRST_VIEWS : MENU_VIEWS;
