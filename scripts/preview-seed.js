@@ -7,7 +7,7 @@ async () => {
   let n = 0; const items = [];
   const mk = (id, parentId, kind, title, extra = {}) => { items.push({ id, parentId, kind, title, notes: '', status: 'todo', start: null, end: null, planned: null, repeat: null, pinned: false, sort: n++, createdAt: iso(-30), updatedAt: iso(-1), completedAt: null, deleted: false, ...extra }); };
   mk('g1', null, 'goal', 'Happy life', { status: 'active' });
-  mk('a1', 'g1', 'area', 'Health', { status: 'active' });
+  mk('a1', 'g1', 'area', 'Health', { status: 'active', pinned: true });
   mk('a2', 'g1', 'area', 'Wealth', { status: 'active' });
   mk('a3', 'g1', 'area', 'Happiness', { status: 'todo' });
   mk('h1', 'a1', 'goal', 'Run a half marathon in May', { status: 'active', start: day(-40), end: day(160) });

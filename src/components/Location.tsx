@@ -58,7 +58,8 @@ export function LocationBar() {
   return (
     <nav className={`loc${path.length === 0 ? ' loc-top' : ''}`} aria-label="Where you are in the pyramid">
       <div className="loc-path" ref={line}>
-        {step(null, 'Everything', path.length === 0)}
+        {/* "Everything" is only said at the top; inside a branch it is implicit. */}
+        {path.length === 0 && step(null, 'Everything', true)}
         {path.map((p, i) => step(p.id, p.title, i === path.length - 1, p.kind))}
       </div>
       <button type="button" className="loc-jump" onClick={openJump} aria-keyshortcuts="Meta+K Control+K">

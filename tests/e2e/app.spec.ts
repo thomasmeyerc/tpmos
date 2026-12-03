@@ -219,3 +219,75 @@ test.describe('pyramid outline type', () => {
     expect(wrong).toEqual([]);
   });
 });
+
+test.describe('where you are', () => {
+  test('the path says Everything only at the top', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    const loc = page.locator('nav.loc .loc-path');
+    await expect(loc).toContainText('Everything');
+    await page.locator('.scope', { hasText: 'Current job' }).filter({ visible: true }).first().click();
+    await expect(loc).not.toContainText('Everything');
+    await expect(loc.locator('.loc-step').first()).toContainText('Happy life');
+    await expect(loc.locator('[aria-current="location"]')).toContainText('Current job');
+  });
+});
+
+test.describe('Focus order', () => {
+  const focusNames = (page: import('@playwright/test').Page) =>
+    page.locator(isPhone(page) ? '.scopes [data-reorder-id]' : '.rail [data-reorder-id]').allTextContents();
+
+  test('drag a Focus item to a new place, and it stays there after a reload', async ({ page }) => {
+    await openWithSample(page);
+    expect(await focusNames(page)).toEqual(['Health', 'Current job']);
+    const list = isPhone(page) ? '.scopes' : '.rail';
+    const from = page.locator(`${list} [data-reorder-id]`, { hasText: 'Current job' });
+    const to = page.locator(`${list} [data-reorder-id]`, { hasText: 'Health' });
+    const a = (await from.boundingBox())!;
+    const b = (await to.boundingBox())!;
+
+    if (isPhone(page)) {
+      // Press and hold, then drag: a quick swipe would scroll the row instead.
+      await from.dispatchEvent('pointerdown', { pointerType: 'touch', button: 0, clientX: a.x + a.width / 2, clientY: a.y + a.height / 2, isPrimary: true });
+      await page.waitForTimeout(450);
+      await page.evaluate(([x, y]) => window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'touch', clientX: x, clientY: y })), [b.x + 4, b.y + b.height / 2]);
+      await page.evaluate(([x, y]) => window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', clientX: x, clientY: y })), [b.x + 4, b.y + b.height / 2]);
+    } else {
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2, b.y + 6, { steps: 8 });
+      await page.mouse.up();
+    }
+    await expect.poll(() => focusNames(page)).toEqual(['Current job', 'Health']);
+    // The drag did not also count as a tap on the item.
+    await expect(page.locator(`${list} .scope.is-on`)).toHaveText('Everything');
+
+    await page.reload();
+    await expect.poll(() => focusNames(page)).toEqual(['Current job', 'Health']);
+  });
+
+  test('after a drag that ends without a click, the next activation still works', async ({ page }) => {
+    test.skip(isPhone(page), 'mouse only');
+    await openWithSample(page);
+    const item = (name: string) => page.locator('.rail [data-reorder-id]', { hasText: name });
+    const a = (await item('Health').boundingBox())!;
+    const b = (await item('Current job').boundingBox())!;
+    // A drag whose release does not end in a click on any item (as when it lands on another
+    // element): pointer events only, so no click follows.
+    await item('Health').dispatchEvent('pointerdown', { pointerType: 'mouse', button: 0, clientX: a.x + 10, clientY: a.y + a.height / 2, isPrimary: true });
+    await page.evaluate(([x, y]) => window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: x, clientY: y })), [b.x + 10, b.y + b.height + 30]);
+    await page.evaluate(([x, y]) => window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', clientX: x, clientY: y })), [b.x + 10, b.y + b.height + 30]);
+    await expect.poll(() => focusNames(page)).toEqual(['Current job', 'Health']);
+    // A click without a press first: the keyboard (Enter on a focused item).
+    await item('Current job').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.rail .scope.is-on')).toHaveText('Current job');
+  });
+
+  test('a quick tap still opens the focus', async ({ page }) => {
+    await openWithSample(page);
+    const list = isPhone(page) ? '.scopes' : '.rail';
+    await page.locator(`${list} [data-reorder-id]`, { hasText: 'Health' }).click();
+    await expect(page.locator(`${list} .scope.is-on`)).toHaveText('Health');
+  });
+});

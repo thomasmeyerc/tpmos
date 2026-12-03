@@ -8,7 +8,9 @@ import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
 import { isDue } from './lib/habits';
 import { attentionDay, habitItems, inbox, isOpen, pathOf, todoTasks } from './lib/tree';
-import type { MenuView } from './lib/settings';
+import { updateSettings, type MenuView } from './lib/settings';
+import { applyOrder } from './lib/order';
+import { useReorder } from './components/useReorder';
 import { go, goToSync, openItem, setScope, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
 import { About } from './views/About';
 import { Inbox } from './views/Inbox';
@@ -138,13 +140,21 @@ export function App() {
   const now = today();
 
   const selected = ui.selectedId ? ix.byId.get(ui.selectedId) : undefined;
-  const pinned = useMemo(
+  // The Focus shortcuts, in the order dragged into (Settings keeps it on this device).
+  const pinnedSorted = useMemo(
     () =>
-      [...ix.byId.values()]
-        .filter((i) => i.pinned)
-        .sort((a, b) => pathOf(ix, a.id).length - pathOf(ix, b.id).length || a.title.localeCompare(b.title)),
-    [ix],
+      applyOrder(
+        [...ix.byId.values()].filter((i) => i.pinned),
+        settings.pinOrder,
+        (a, b) => pathOf(ix, a.id).length - pathOf(ix, b.id).length || a.title.localeCompare(b.title),
+      ),
+    [ix, settings.pinOrder],
   );
+  const reorder = useReorder(
+    pinnedSorted.map((p) => p.id),
+    (ids) => updateSettings({ pinOrder: ids }),
+  );
+  const pinned = reorder.order.map((id) => ix.byId.get(id)!).filter(Boolean);
   const counts = useMemo(() => {
     // To do counts what is due or planned by today; Habits counts the ones still to tick today.
     const todo = todoTasks(ix, ui.scopeId).filter((t) => {
@@ -209,8 +219,10 @@ export function App() {
         <button
           type="button"
           key={p.id}
-          className={`scope${ui.scopeId === p.id ? ' is-on' : ''}`}
+          className={`scope${ui.scopeId === p.id ? ' is-on' : ''}${reorder.dragId === p.id ? ' is-lifted' : ''}`}
           onClick={() => setScope(p.id)}
+          title="Drag to reorder"
+          {...reorder.itemProps(p.id)}
         >
           <KindIcon kind={p.kind} />
           <span>{p.title}</span>
@@ -281,7 +293,7 @@ export function App() {
             <Icon name="search" size={22} />
           </button>
         </div>
-        {!empty && !standalone && <div className="scopes">{scopes}</div>}
+        {!empty && !standalone && <div className="scopes" data-scroll-x>{scopes}</div>}
         {updateReady && (
           <div className="banner banner-update" role="status">
             <span>A new version of TPMos is ready.</span>

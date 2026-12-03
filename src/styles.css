@@ -5015,3 +5015,28 @@ button.bead::after {
   border: 2px solid var(--paper);
   box-sizing: content-box;
 }
+
+/* ---------- Focus: drag to reorder ---------- */
+
+.scope[data-reorder-id] {
+  /* A long press lifts the item instead of selecting text or opening the iOS callout. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.scope.is-lifted {
+  position: relative;
+  z-index: 2;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18), inset 0 0 0 1px var(--line-strong);
+  transform: scale(1.03);
+  cursor: grabbing;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing;
+}

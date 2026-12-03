@@ -12,6 +12,7 @@ import {
 } from './dates';
 import { daysUntil, dueDay, habitStats, isDue, periodOf, periodWord, recentDays } from './habits';
 import { newBlock } from './notes';
+import { applyOrder, moveTo } from './order';
 import { itemFromRow, itemToRow, logFromRow, logToRow, noteFromRow, noteToRow } from './syncCore';
 import type { Day, Item, LogEntry, Note, Repeat } from './types';
 
@@ -163,5 +164,26 @@ describe('database rows', () => {
     };
     expect(noteFromRow(noteToRow(note))).toMatchObject({ id: 'n', title: 'Garden', deleted: false });
     expect(noteFromRow(noteToRow(note)).blocks).toHaveLength(1);
+  });
+});
+
+describe('hand-made order', () => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const byId = (x: { id: string }, y: { id: string }) => x.id.localeCompare(y.id);
+
+  it('puts ordered entries first, then the rest by the fallback', () => {
+    expect(applyOrder(items, ['c', 'a'], byId).map((i) => i.id)).toEqual(['c', 'a', 'b', 'd']);
+    expect(applyOrder(items, [], byId).map((i) => i.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('ignores ids that are no longer in the list (an unpinned item)', () => {
+    expect(applyOrder(items, ['x', 'd', 'b'], byId).map((i) => i.id)).toEqual(['d', 'b', 'a', 'c']);
+  });
+
+  it('moves an entry up, down and to the ends', () => {
+    expect(moveTo(['a', 'b', 'c'], 'c', 0)).toEqual(['c', 'a', 'b']);
+    expect(moveTo(['a', 'b', 'c'], 'a', 1)).toEqual(['b', 'a', 'c']);
+    expect(moveTo(['a', 'b', 'c'], 'a', 9)).toEqual(['b', 'c', 'a']);
+    expect(moveTo(['a', 'b', 'c'], 'z', 0)).toEqual(['a', 'b', 'c']);
   });
 });
