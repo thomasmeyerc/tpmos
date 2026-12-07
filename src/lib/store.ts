@@ -1,4 +1,4 @@
-import { addDays, dayOf, diffDays } from './dates';
+import { addDays, dayOf, diffDays, fromDay } from './dates';
 import { MemoryPersistence, type Persistence, type Rows } from './db';
 import { newBlock } from './notes';
 import {
@@ -343,6 +343,31 @@ export class Store {
    * Takes back today's tick on a repeating habit: removes the logged completion and moves its
    * dates back so it is due today again.
    */
+  /**
+   * Ticks a habit off on a day, or takes the tick back. Today works as the round check does;
+   * an earlier day only records (or removes) that it was done, so the next due day stays put.
+   */
+  setHabitDay(id: string, day: Day, done: boolean) {
+    const cur = this.items.get(id);
+    if (!cur || !cur.repeat) return;
+    const now = dayOf(this.clock().toISOString());
+    if (day > now) return;
+    const that = [...this.logs.values()].filter((l) => !l.deleted && l.itemId === id && l.kind === 'done' && dayOf(l.at) === day);
+    if (day === now) {
+      if (done && !that.length) this.setStatus(id, 'done');
+      if (!done && that.length) this.undoHabitToday(id);
+      return;
+    }
+    if (done) {
+      if (that.length) return;
+      const at = new Date(fromDay(day).getTime() + 12 * 3600 * 1000).toISOString();
+      const stamp = this.clock().toISOString();
+      this.commit({ logs: [{ id: uuid(), itemId: id, kind: 'done', text: 'Done', at, updatedAt: stamp, deleted: false }] });
+    } else if (that.length) {
+      this.commit({ logs: that.map((l) => ({ ...l, deleted: true, updatedAt: this.nextStamp(l.updatedAt) })) });
+    }
+  }
+
   undoHabitToday(id: string) {
     const cur = this.items.get(id);
     if (!cur || !cur.repeat) return;

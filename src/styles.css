@@ -326,7 +326,7 @@ h2 {
   color: var(--ink-2);
 }
 
-.navbtn > span:not(.navcount):not(.syncdot),
+.navbtn > span:not(.navcount):not(.sync-problem),
 .scope > span:last-child {
   flex: 1;
   min-width: 0;
@@ -375,21 +375,11 @@ h2 {
   color: var(--ink-3);
 }
 
-.syncdot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ink-3);
-}
-.syncdot-ok {
-  background: var(--done);
-}
-.syncdot-wait {
-  background: var(--now);
-}
-.syncdot-bad {
-  background: var(--alert);
+/* Shown next to Settings only while sync needs you. */
+.sync-problem {
+  margin-left: auto;
+  font-size: calc(12px * var(--ts));
+  color: var(--alert);
 }
 
 .banner {
@@ -4455,7 +4445,23 @@ button.bead::after {
   .topbar {
     display: flex;
     align-items: center;
-    padding: calc(env(safe-area-inset-top) + 10px) 16px 4px;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px 4px;
+  }
+
+  /*
+   * A solid strip behind the status bar. Without a fixed element there, iOS softens whatever is
+   * just below the status bar with a blurred edge, and the logo sits right in it.
+   */
+  .app::before {
+    content: '';
+    position: fixed;
+    z-index: 70;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top);
+    background: var(--paper);
+    pointer-events: none;
   }
 
   .topbar .brand {
@@ -4788,59 +4794,12 @@ button.bead::after {
   font-size: calc(13px * var(--ts));
 }
 
-.htiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-}
 
-.htile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 12px 14px;
-  background: var(--surface);
-}
 
-.htile-label {
-  font-size: calc(12.5px * var(--ts));
-  color: var(--ink-2);
-}
 
-.htile strong {
-  font-size: calc(24px * var(--ts));
-  font-weight: 650;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
 
-.htile-note {
-  font-size: calc(12px * var(--ts));
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.hbar {
-  height: 6px;
-  margin-top: 4px;
-  border-radius: 3px;
-  background: var(--sunken);
-  overflow: hidden;
-}
 
-.hbar i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--done);
-}
 
 .check-round {
   border-radius: 50%;
@@ -4940,6 +4899,446 @@ button.bead::after {
   margin-top: 6px;
 }
 
+/* ---------- Habits: rings, week strip, day bubbles and the history grid ---------- */
+
+.ring {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+}
+
+.ring > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--sunken);
+}
+
+.ring-fill {
+  fill: none;
+  stroke: var(--done);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.ring-now .ring-fill {
+  stroke: var(--now);
+}
+
+.ring-in {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.hhero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.hhero-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hhero .ring-in strong {
+  font-size: calc(22px * var(--ts));
+  font-weight: 700;
+}
+
+.hhero .ring-in span {
+  font-size: calc(11.5px * var(--ts));
+  color: var(--ink-3);
+}
+
+.hhero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hhero-title {
+  font-family: var(--display);
+  font-size: calc(19px * var(--ts));
+  font-weight: 650;
+}
+
+.hhero.is-all-done .hhero-title {
+  color: var(--done);
+}
+
+.hhero-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: calc(13px * var(--ts));
+  color: var(--ink-2);
+}
+
+.hhero-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hhero-stats b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.hhero-stats .icon {
+  flex: none;
+  color: var(--now);
+}
+
+.hweek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.hweek-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.hweek-name {
+  font-size: calc(11.5px * var(--ts));
+  color: var(--ink-3);
+}
+
+.hweek .ring-in {
+  font-size: calc(12.5px * var(--ts));
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.hweek-day.is-today .hweek-name,
+.hweek-day.is-today .ring-in {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.hweek-day.is-today .ring-track {
+  stroke: var(--line-strong);
+}
+
+.hweek-day.is-future {
+  opacity: 0.45;
+}
+
+/* One habit: the round check, the name, the streak, and the last seven days. */
+.hcard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'check main days streak';
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 8px;
+  padding: 12px 14px;
+}
+
+.hcard .hcheck {
+  grid-area: check;
+}
+
+.hcard-main {
+  grid-area: main;
+}
+
+.hcard .hdays {
+  grid-area: days;
+}
+
+.hcard-streak {
+  grid-area: streak;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 46px;
+}
+
+.hcheck {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-3);
+}
+
+.hcheck::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.hcheck .ring-track {
+  stroke: var(--line-strong);
+}
+
+.hcheck:hover .ring-track {
+  stroke: var(--done);
+}
+
+.hcheck .ring-in {
+  opacity: 0.35;
+  transition: opacity 0.2s, color 0.2s;
+}
+
+.hcheck:hover .ring-in {
+  opacity: 0.7;
+}
+
+.hcheck.is-done .ring {
+  border-radius: 50%;
+  background: var(--done);
+}
+
+.hcheck.is-done .ring-in {
+  opacity: 1;
+  color: #fff;
+}
+
+:root[data-theme="dark"] .hcheck.is-done .ring-in {
+  color: var(--paper);
+}
+
+.hcheck.is-done .ring {
+  animation: hpop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes hpop {
+  0% {
+    transform: scale(0.82);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.hdays {
+  display: flex;
+  gap: 4px;
+}
+
+.hday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 30px;
+  padding: 0;
+  color: var(--ink-3);
+  font-size: calc(11px * var(--ts));
+}
+
+.hday-name {
+  line-height: 1;
+}
+
+.hday-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  font-size: calc(11.5px * var(--ts));
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.hday:hover .hday-dot {
+  border-color: var(--done);
+}
+
+.hday.is-done .hday-dot {
+  border-color: var(--done);
+  background: var(--done);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .hday.is-done .hday-dot {
+  color: var(--paper);
+}
+
+.hday.is-covered .hday-dot {
+  border-color: transparent;
+  background: var(--done-tint);
+  color: var(--done);
+}
+
+.hday.is-off:not(.is-done) .hday-dot,
+.hday.is-before:not(.is-done) .hday-dot {
+  border-style: dashed;
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+
+.hday.is-today .hday-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.hday.is-today:not(.is-done) .hday-dot {
+  border-color: var(--ink-2);
+}
+
+/* The history grid: one column a week. */
+.hgrid-box {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hgrid-box::-webkit-scrollbar {
+  display: none;
+}
+
+.hgrid {
+  display: grid;
+  grid-template-columns: 16px;
+  grid-auto-columns: 13px;
+  grid-template-rows: 16px;
+  grid-auto-rows: 13px;
+  gap: 3px;
+  width: max-content;
+  margin: 0 auto;
+}
+
+.hgrid-corner {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.hgrid-month {
+  grid-row: 1;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: calc(10.5px * var(--ts));
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.hgrid-wd {
+  grid-column: 1;
+  font-size: calc(10px * var(--ts));
+  line-height: 13px;
+  color: var(--ink-3);
+}
+
+.hcell {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--sunken);
+}
+
+.hcell.l1 {
+  background: color-mix(in srgb, var(--done) 30%, var(--sunken));
+}
+
+.hcell.l2 {
+  background: color-mix(in srgb, var(--done) 52%, var(--sunken));
+}
+
+.hcell.l3 {
+  background: color-mix(in srgb, var(--done) 76%, var(--sunken));
+}
+
+.hcell.l4 {
+  background: var(--done);
+}
+
+.hcell.is-none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.hcell.is-future {
+  background: transparent;
+  box-shadow: none;
+}
+
+.hcell.is-today {
+  box-shadow: inset 0 0 0 2px var(--ink-2);
+}
+
+.hgrid-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 10px;
+  font-size: calc(11px * var(--ts));
+  color: var(--ink-3);
+}
+
+.hgrid-legend span {
+  margin: 0 4px;
+}
+
+.habit-panel .hdays {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+
+.habit-panel .hgrid-box {
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .hcard {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'check main streak'
+      'days days days';
+  }
+
+  .hcard .hdays {
+    justify-content: space-between;
+    padding-left: 54px;
+  }
+
+  .hhero-top {
+    gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-fill,
+  .hcheck.is-done .ring {
+    transition: none;
+    animation: none;
+  }
+}
+
 .split-mix-goals {
   background: var(--series);
   color: #fff;
@@ -5027,23 +5426,6 @@ button.bead::after {
   height: 1px;
   margin: 4px 6px;
   background: var(--line);
-}
-
-.menu-text small .syncdot {
-  display: inline-block;
-  margin-right: 3px;
-  vertical-align: 1px;
-}
-
-/* Sync needs attention: a dot on the More tab, where Settings now lives. */
-.tab-dot {
-  position: absolute;
-  top: -1px;
-  right: -3px;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--paper);
-  box-sizing: content-box;
 }
 
 /* ---------- Focus: drag to reorder ---------- */

@@ -37,7 +37,7 @@ export async function goTo(page: Page, label: string) {
     await tab.first().click();
     return;
   }
-  await page.locator('.tabs .tab', { hasText: /More|Help|Settings|Timeline|Review|Statistics|Inbox/ }).last().click();
+  await page.locator('.tabs .tab', { hasText: /More|Help|Settings|Timeline|Statistics/ }).last().click();
   await page.getByRole('menuitem', { name: new RegExp(label) }).click();
 }
 

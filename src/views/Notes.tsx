@@ -373,7 +373,7 @@ function NoteEditor({ note }: { note: Note }) {
                   onClick={() => openItem(linked.id)}
                 >
                   <KindIcon kind={linked.kind} size={14} />
-                  {KIND_LABEL[linked.kind]} in {parent ? parent.title : 'Inbox'}
+                  {KIND_LABEL[linked.kind]} in {parent ? parent.title : 'To do'}
                 </button>
               ) : (
                 b.text.trim() && (

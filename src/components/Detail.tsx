@@ -17,7 +17,7 @@ import {
 import { logsFor } from '../lib/store';
 import { childrenOf, defaultChildKind, isHabit, pathOf, progress } from '../lib/tree';
 import { habitStats, periodWord } from '../lib/habits';
-import { HabitDots } from './HabitBits';
+import { DayBubbles, HabitGrid } from './HabitBits';
 import {
   KIND_LABEL,
   REPEAT_LABEL,
@@ -30,7 +30,7 @@ import {
   RATINGS,
   RATING_LABEL,
 } from '../lib/types';
-import { openItem, setScope, store, useData } from '../state';
+import { openItem, setScope, store, useData, useSettings } from '../state';
 import { Bar, Check, Icon, KindIcon, QuickAdd } from './bits';
 import { KindMenu } from './Menus';
 import { RatingPanel } from './Rating';
@@ -161,6 +161,7 @@ function QuickDates({ item }: { item: Item }) {
 /** How a repeating habit is going: streaks, the share kept and the last two weeks. */
 function HabitPanel({ item }: { item: Item }) {
   const { logs } = useData();
+  const { weekStartsOn } = useSettings();
   const now = today();
   const s = habitStats(item, logs.values(), now);
   return (
@@ -180,7 +181,8 @@ function HabitPanel({ item }: { item: Item }) {
           <span>kept, last 30 days</span>
         </div>
       </div>
-      <HabitDots item={item} logs={logs.values()} now={now} />
+      <DayBubbles item={item} logs={logs.values()} now={now} />
+      <HabitGrid item={item} logs={logs.values()} now={now} startsOn={weekStartsOn} maxWeeks={20} />
     </div>
   );
 }

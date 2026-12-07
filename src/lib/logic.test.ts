@@ -6,8 +6,8 @@ import { EMPTY_FILTER, applyFilter, comparator, matches, treeFilter, type ItemFi
 import { computeStats, niceMax } from './stats';
 import { Store } from './store';
 import { syncOnce, type Remote } from './syncCore';
-import { habitItems, inbox, isChore, isHabit, pathOf, progress, rollForward, roots, todayBuckets, todoTasks, visibleRows, weekReview } from './tree';
-import { habitStats, periodsBetween } from './habits';
+import { habitItems, inbox, isChore, isHabit, pathOf, progress, rollForward, roots, todayBuckets, todoTasks, visibleRows } from './tree';
+import { dayScores, habitDays, habitStats, periodsBetween } from './habits';
 import { childKinds, parentKinds, type Item, type LogEntry, type Note } from './types';
 import { backspaceAtStart, newBlock, numbering, parseLine, pasteLines, shortcut, splitBlock } from './notes';
 import { kindBlocked, logsFor } from './store';
@@ -189,21 +189,6 @@ describe('today', () => {
     expect(rollForward({ ...t, planned: null, end: now, repeat: 'daily' }, now)).toMatchObject({ end: addDays(now, 1), planned: null });
   });
 
-  it('lists finished, slipped and blocked work for the weekly review', () => {
-    const { store } = device(Date.now());
-    const now = today();
-    const monday = weekStart(now);
-    const done = store.createItem({ title: 'done one', parentId: null });
-    store.toggleDone(done.id);
-    store.createItem({ title: 'slipped one', parentId: null, end: addDays(now, -1) });
-    store.createItem({ title: 'blocked one', parentId: null, status: 'blocked' });
-    store.createItem({ title: 'next week one', parentId: null, planned: addDays(monday, 8) });
-    const r = weekReview(store.ix, store.logs.values(), null, monday, now);
-    expect(r.finished.map((t) => t.title)).toEqual(['done one']);
-    expect(r.slipped.map((t) => t.title)).toEqual(['slipped one']);
-    expect(r.blocked.map((t) => t.title)).toEqual(['blocked one']);
-    expect(r.nextWeek.map((t) => t.title)).toEqual(['next week one']);
-  });
 });
 
 describe('sync between two devices', () => {
@@ -915,5 +900,46 @@ describe('moving to one goal without areas', () => {
       expect(kindOf(s, p.arco.id)).toBe('initiative');
       expect(s.ix.byId.has(p.health.id)).toBe(false);
     }
+  });
+});
+
+describe('ticking habits on earlier days', () => {
+  it('records a forgotten day, counts it in the streak, and can take it back', () => {
+    const { store } = device(Date.parse('2026-12-07T09:00:00'));
+    const h = store.createItem({ title: 'Stretch', parentId: null, kind: 'task', repeat: 'daily', planned: '2026-12-07' });
+    store.setHabitDay(h.id, '2026-12-07', true);
+    store.setHabitDay(h.id, '2026-12-06', true);
+    store.setHabitDay(h.id, '2026-12-06', true); // a second tap on a ticked day changes nothing
+    expect(habitStats(store.ix.byId.get(h.id)!, store.logs.values(), '2026-12-07').current).toBe(2);
+    expect(store.ix.byId.get(h.id)!.planned).toBe('2026-12-08');
+    store.setHabitDay(h.id, '2026-12-06', false);
+    expect(habitStats(store.ix.byId.get(h.id)!, store.logs.values(), '2026-12-07').current).toBe(1);
+    store.setHabitDay(h.id, '2026-12-09', true); // the future cannot be ticked
+    expect([...store.logs.values()].filter((l) => !l.deleted && l.kind === 'done')).toHaveLength(1);
+    store.setHabitDay(h.id, '2026-12-07', false);
+    expect(store.ix.byId.get(h.id)!.planned).toBe('2026-12-07');
+  });
+
+  it('scores each day by the daily and weekday habits that were kept', () => {
+    const { store } = device(Date.parse('2026-12-07T09:00:00'));
+    const made = { createdAt: '2026-12-01T08:00:00.000Z' };
+    const a = store.createItem({ title: 'Daily', parentId: null, kind: 'task', repeat: 'daily', ...made });
+    store.createItem({ title: 'Weekdays', parentId: null, kind: 'task', repeat: 'weekdays', ...made });
+    store.createItem({ title: 'Weekly', parentId: null, kind: 'task', repeat: 'weekly', ...made });
+    store.setHabitDay(a.id, '2026-12-05', true);
+    const habits = [...store.ix.byId.values()];
+    const s = dayScores(habits, store.logs.values(), ['2026-12-04', '2026-12-05', '2026-11-30']);
+    expect(s.get('2026-12-04')).toEqual({ due: 2, kept: 0 }); // Friday: daily and weekdays
+    expect(s.get('2026-12-05')).toEqual({ due: 1, kept: 1 }); // Saturday: only daily
+    expect(s.get('2026-11-30')).toEqual({ due: 0, kept: 0 }); // before they existed
+  });
+
+  it('shades the rest of a kept week for a weekly habit', () => {
+    const { store } = device(Date.parse('2026-12-09T09:00:00'));
+    const w = store.createItem({ title: 'Plan', parentId: null, kind: 'task', repeat: 'weekly', createdAt: '2026-11-01T08:00:00.000Z' });
+    store.setHabitDay(w.id, '2026-12-08', true);
+    const days = habitDays(store.ix.byId.get(w.id)!, store.logs.values(), '2026-12-07', '2026-12-13', '2026-12-09');
+    expect(days.map((d) => (d.done ? 'x' : d.covered ? '~' : d.future ? '.' : '-')).join('')).toBe('~x~~~~~');
+    expect(days.filter((d) => d.future).length).toBe(4);
   });
 });

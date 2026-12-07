@@ -5,7 +5,7 @@ import { openItem, useSettings, useUi } from '../state';
 import { Check, Crumbs, DateChip, Icon, KindIcon, StatusTag } from './bits';
 import { RatingBadge } from './Rating';
 
-/** One line in a flat list (Today, Inbox, Review). Clicking it opens the detail panel. */
+/** One line in a flat list (To do). Clicking it opens the detail panel. */
 export function TaskRow({
   ix,
   item,

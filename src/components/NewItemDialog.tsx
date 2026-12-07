@@ -5,7 +5,7 @@ import { store, useData, useUi } from '../state';
 import { Icon, KindIcon } from './bits';
 import { articleFor } from './Menus';
 
-/** null = top of the pyramid (goals) or the inbox (anything else). */
+/** null = top of the pyramid (goals) or not placed yet (anything else). */
 type Place = string | null;
 
 /**
@@ -71,7 +71,7 @@ export function NewItemDialog({
     onClose();
   };
 
-  const nowhere = kind === 'goal' ? 'At the top of the pyramid' : 'In the inbox, to place later';
+  const nowhere = kind === 'goal' ? 'At the top of the pyramid' : 'Not placed yet';
 
   return (
     <div className="modal-back" onClick={onClose}>

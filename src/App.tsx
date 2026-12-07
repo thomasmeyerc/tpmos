@@ -7,16 +7,14 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
 import { isDue } from './lib/habits';
-import { habitItems, inbox, isOpen, needsAttention, pathOf, todoTasks } from './lib/tree';
+import { habitItems, needsAttention, pathOf, todoTasks } from './lib/tree';
 import { updateSettings, type MenuView } from './lib/settings';
 import { applyOrder } from './lib/order';
 import { useReorder } from './components/useReorder';
 import { go, goToSync, openItem, setScope, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
 import { About } from './views/About';
-import { Inbox } from './views/Inbox';
 import { Notes } from './views/Notes';
 import { Pyramid } from './views/Pyramid';
-import { Review } from './views/Review';
 import { Settings } from './views/Settings';
 import { Stats } from './views/Stats';
 import { Timeline } from './views/Timeline';
@@ -35,9 +33,7 @@ const NAV_ALL: NavItem[] = [
   { view: 'today', label: 'To do', icon: 'todo' },
   { view: 'habits', label: 'Habits', icon: 'habit' },
   { view: 'timeline', label: 'Timeline', icon: 'timeline' },
-  { view: 'review', label: 'Review', icon: 'review' },
   { view: 'stats', label: 'Statistics', short: 'Stats', icon: 'stats' },
-  { view: 'inbox', label: 'Inbox', icon: 'inbox' },
   { view: 'notes', label: 'Notes', icon: 'notes' },
 ];
 
@@ -159,7 +155,7 @@ export function App() {
     // To do counts what is due or planned by today; Habits counts the ones still to tick today.
     const todo = todoTasks(ix, ui.scopeId).filter((t) => needsAttention(t, now)).length;
     const habits = habitItems(ix, ui.scopeId).filter((h) => isDue(h, now)).length;
-    return { today: todo, habits, inbox: inbox(ix).filter(isOpen).length };
+    return { today: todo, habits };
   }, [ix, ui.scopeId, now]);
 
   // Every screen starts at the top, and so does a new focus.
@@ -186,9 +182,11 @@ export function App() {
   if (!data.ready) return <div className="boot" aria-busy="true" />;
 
   const status = syncLabel(sync, store.pendingCount());
+  /** Sync only speaks up when something needs you: signed out, offline with changes waiting, or failing. */
+  const problem = status.tone === 'bad' || status.tone === 'wait';
   const empty = ix.byId.size === 0;
   /** Pages that are about the app itself, not about the data in it. */
-  const standalone = ui.view === 'about' || ui.view === 'settings' || ui.view === 'notes' || ui.view === 'inbox';
+  const standalone = ui.view === 'about' || ui.view === 'settings' || ui.view === 'notes';
   const count = (view: View) =>
     !settings.showCounts
       ? 0
@@ -196,9 +194,7 @@ export function App() {
         ? counts.today
         : view === 'habits'
           ? counts.habits
-          : view === 'inbox'
-            ? counts.inbox
-            : 0;
+          : 0;
 
   const scopes = (
     <>
@@ -266,12 +262,11 @@ export function App() {
           type="button"
           className={`navbtn${ui.view === 'settings' ? ' is-on' : ''}`}
           aria-current={ui.view === 'settings' ? 'page' : undefined}
-          aria-label={`Settings. ${status.text}`}
           onClick={() => (syncConfigured && !sync.email ? goToSync() : go('settings'))}
         >
-          <span className={`syncdot syncdot-${status.tone}`} aria-hidden="true" />
-          <span>{status.text}</span>
-          <Icon name="settings" size={16} />
+          <Icon name="settings" />
+          <span>Settings</span>
+          {problem && <span className="sync-problem">{status.text}</span>}
         </button>
       </nav>
 
@@ -313,9 +308,7 @@ export function App() {
             {ui.view === 'habits' && <Habits />}
             {ui.view === 'pyramid' && <Pyramid />}
             {ui.view === 'timeline' && <Timeline />}
-            {ui.view === 'review' && <Review />}
             {ui.view === 'stats' && <Stats />}
-            {ui.view === 'inbox' && <Inbox />}
             {ui.view === 'notes' && <Notes />}
             {ui.view === 'about' && <About />}
             {ui.view === 'settings' && <Settings />}
@@ -355,12 +348,11 @@ export function App() {
           className={`tab${MORE.includes(ui.view) || APP_VIEWS.includes(ui.view) ? ' is-on' : ''}`}
           aria-haspopup="menu"
           aria-expanded={!!moreAnchor}
-          aria-label={status.tone === 'bad' || status.tone === 'wait' ? `More. ${status.text}` : undefined}
+          aria-label={problem ? `More. ${status.text}` : undefined}
           onClick={(e) => setMoreAnchor(moreAnchor ? null : e.currentTarget)}
         >
           <span className="tab-icon">
             <Icon name="more" size={22} />
-            {(status.tone === 'bad' || status.tone === 'wait') && <span className={`tab-dot syncdot-${status.tone}`} aria-hidden="true" />}
           </span>
           {MORE.includes(ui.view)
             ? navItem(ui.view as MenuView).short ?? navItem(ui.view as MenuView).label
@@ -423,9 +415,7 @@ export function App() {
             <Icon name="settings" size={20} />
             <span className="menu-text">
               <strong>Settings</strong>
-              <small>
-                <span className={`syncdot syncdot-${status.tone}`} aria-hidden="true" /> {status.text}
-              </small>
+              {problem && <small>{status.text}</small>}
             </span>
             {ui.view === 'settings' && <Icon name="check" size={16} />}
           </button>

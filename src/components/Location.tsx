@@ -146,7 +146,7 @@ export function JumpDialog({ onClose }: { onClose: () => void }) {
     else {
       setScope(item.id);
       // Screens that do not follow the focus switch to the pyramid, so the jump is visible.
-      if (view === 'notes' || view === 'inbox' || view === 'settings' || view === 'about') go('pyramid');
+      if (view === 'notes' || view === 'settings' || view === 'about') go('pyramid');
     }
     onClose();
   };

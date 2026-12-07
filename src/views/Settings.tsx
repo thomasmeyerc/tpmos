@@ -215,9 +215,7 @@ const VIEW_NAME: Record<MenuView, string> = {
   today: 'To do',
   habits: 'Habits',
   timeline: 'Timeline',
-  review: 'Review',
   stats: 'Statistics',
-  inbox: 'Inbox',
   notes: 'Notes',
 };
 
@@ -226,9 +224,7 @@ const VIEW_ICON: Record<MenuView, string> = {
   today: 'todo',
   habits: 'habit',
   timeline: 'timeline',
-  review: 'review',
   stats: 'stats',
-  inbox: 'inbox',
   notes: 'notes',
 };
 

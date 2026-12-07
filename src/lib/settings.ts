@@ -6,7 +6,7 @@ export type TextSize = 'small' | 'default' | 'large' | 'larger';
 export type Density = 'comfortable' | 'compact';
 export type NoteFont = 'sans' | 'serif' | 'mono';
 /** The views that can be placed and ordered in the menu. */
-export type MenuView = 'pyramid' | 'today' | 'habits' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes';
+export type MenuView = 'pyramid' | 'today' | 'habits' | 'timeline' | 'stats' | 'notes';
 
 export interface Settings {
   theme: ThemeChoice;
@@ -48,9 +48,9 @@ export interface Settings {
   clock: '24h' | '12h';
 }
 
-export const MENU_VIEWS: MenuView[] = ['pyramid', 'today', 'habits', 'timeline', 'review', 'stats', 'inbox', 'notes'];
+export const MENU_VIEWS: MenuView[] = ['pyramid', 'today', 'habits', 'timeline', 'stats', 'notes'];
 /** The views that existed before the menu remembered what it had seen. */
-const FIRST_VIEWS: MenuView[] = ['pyramid', 'today', 'timeline', 'review', 'stats', 'inbox', 'notes'];
+const FIRST_VIEWS: MenuView[] = ['pyramid', 'today', 'timeline', 'stats', 'notes'];
 
 export const DEFAULT_LEVEL_NAMES: Record<Kind, string> = {
   goal: 'Goal',
@@ -112,6 +112,7 @@ function load(): Settings {
   }
   s.menuSeen = [...MENU_VIEWS];
   if (!s.menu.length) s.menu = [...DEFAULTS.menu];
+  if (!MENU_VIEWS.includes(s.startView as MenuView) && s.startView !== 'last') s.startView = 'last';
   s.tabs = (Array.isArray(s.tabs) ? s.tabs : DEFAULTS.tabs).filter((v) => s.menu.includes(v)).slice(0, 4);
   return s;
 }

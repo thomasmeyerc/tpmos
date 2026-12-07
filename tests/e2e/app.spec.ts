@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { expectNoSidewaysScroll, goTo, isPhone, openWithSample, watchErrors } from './helpers';
 
-const VIEWS = ['Pyramid', 'To do', 'Habits', 'Timeline', 'Review', 'Statistics', 'Inbox', 'Notes', 'How it works', 'Settings'];
+const VIEWS = ['Pyramid', 'To do', 'Habits', 'Timeline', 'Statistics', 'Notes', 'How it works', 'Settings'];
 
 test.describe('every screen', () => {
   for (const view of VIEWS) {
@@ -109,6 +109,22 @@ test.describe('Habits', () => {
     await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
     await row.getByRole('checkbox').click();
     await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('an earlier day can be ticked from the day row, and the week strip and history show it', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Habits');
+    const row = page.locator('.hrow', { hasText: 'Weekly status mail' });
+    const first = row.locator('.hday').first();
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    // Ticking an earlier day leaves today open.
+    await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.hhero .hweek-day')).toHaveCount(7);
+    await expect(page.locator('.hgrid')).toBeVisible();
   });
 
   test('a new habit appears under Today, a standard under Standards', async ({ page }) => {
@@ -274,8 +290,8 @@ test.describe('How it works', () => {
     );
     await goTo(page, 'How it works');
     const bars = page.locator('.pyrfig-bars li');
-    // The top is the one life goal by name; there are no areas.
-    await expect(bars).toHaveText(['Happy life', 'Objective', 'Initiative', 'Task']);
+    // The levels as the app names them, from the one goal down; there are no areas.
+    await expect(bars).toHaveText(['Goal', 'Objective', 'Initiative', 'Task']);
     for (const bar of await bars.all()) {
       const kind = bar.locator('.kind');
       const name = (await kind.getAttribute('aria-label'))!;

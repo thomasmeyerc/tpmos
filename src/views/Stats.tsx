@@ -426,7 +426,7 @@ export function Stats() {
           note={
             rated.length
               ? `${rated.filter((i) => i.rating! >= 4).length} of ${ongoing.length} going well or better. The columns show the last check-ins, oldest on the left.`
-              : 'None of them is rated yet. Rate them in Habits, the weekly review or their details.'
+              : 'None of them is rated yet. Rate them in Habits or their details.'
           }
           columns={['Item', 'Current rating']}
           table={ongoing.map((i) => [i.title, i.rating ? `${i.rating} of 5, ${RATING_LABEL[i.rating].toLowerCase()}` : 'Not rated'])}

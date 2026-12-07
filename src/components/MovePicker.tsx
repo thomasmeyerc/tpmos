@@ -58,7 +58,7 @@ export function MovePicker({ item, onClose }: { item: Item; onClose: () => void 
         </div>
         {item.kind !== 'goal' && item.parentId !== null && (
           <button type="button" className="btn" onClick={() => choose(null)}>
-            Move back to the inbox
+            Take it out of the pyramid
           </button>
         )}
       </div>

@@ -36,7 +36,7 @@ export function useSync() {
   return useSyncExternalStore(subscribeSync, getSyncState);
 }
 
-export type View = 'pyramid' | 'today' | 'habits' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes' | 'about' | 'settings';
+export type View = 'pyramid' | 'today' | 'habits' | 'timeline' | 'stats' | 'notes' | 'about' | 'settings';
 
 export interface Ui {
   view: View;
@@ -81,6 +81,8 @@ function load(): Ui {
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // Review and Inbox were removed; a saved view of either opens the pyramid.
+    if (saved.view === 'review' || saved.view === 'inbox') saved.view = 'pyramid';
     return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}) };
   } catch {
     return base;

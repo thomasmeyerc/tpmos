@@ -30,17 +30,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'habit',
     title: 'Every day: Habits',
-    text: 'Tick off today\'s habits, keep your streaks going and rate your standards. Each habit shows its streak, how often you kept it the last 30 days, and the last two weeks as dots. Habits that are not due yet wait under Coming up.',
-  },
-  {
-    icon: 'inbox',
-    title: 'Whenever something comes up: Inbox',
-    text: 'Capture it in a few words and carry on. Later, decide what it is: "File" gives it a place in the pyramid, or open it and make it a chore or a habit. Chores and habits never sit in the Inbox, so it only holds what is still undecided.',
-  },
-  {
-    icon: 'review',
-    title: 'Every week: Review',
-    text: 'See what was finished, what slipped, what is blocked and what went quiet. Move slipped tasks, plan next week, and write two lines of reflection. They are kept in the log.',
+    text: 'Tick off today\'s habits with the round check and keep your streaks going. The ring at the top fills as you go, and the row below it shows the last seven days. Each habit has its own seven days: tap an earlier day to record one you forgot. History shows the last months as a calendar, darker the more you kept. Habits that are not due yet wait under Coming up, and standards are rated instead of ticked.',
   },
   {
     icon: 'stats',
@@ -95,9 +85,9 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
   },
 ];
 
-/** One branch from top to bottom, as it looks in the Pyramid. The top is your one life goal, by name. */
+/** One branch from top to bottom: the levels as the app names them. */
 const LADDER: { kind: Kind; label?: string }[] = [
-  { kind: 'goal', label: 'Happy life' },
+  { kind: 'goal' },
   { kind: 'objective' },
   { kind: 'initiative' },
   { kind: 'task' },
@@ -127,8 +117,8 @@ function PyramidFigure() {
       </div>
       <figcaption>
         Read down to plan: each level says <em>how</em> the one above it gets done. Read up to check: each level says{' '}
-        <em>why</em> the one below it matters. At the top sits Happy life, the one goal everything
-        serves. Finished tasks fill the progress bars all the way to the top.
+        <em>why</em> the one below it matters. At the top sits the one goal everything serves, like
+        Happy life. Finished tasks fill the progress bars all the way to the top.
       </figcaption>
     </figure>
   );
@@ -249,7 +239,7 @@ export function About() {
         </div>
         <p>
           They carry the loop mark and the colour of their rating everywhere. A rating fades after a week (you can
-          change this in Settings) as a nudge to check in; Habits and the weekly review let you rate them in one tap.
+          change this in Settings) as a nudge to check in; Habits lets you rate them in one tap.
         </p>
       </section>
     </div>
