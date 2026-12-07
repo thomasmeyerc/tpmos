@@ -3475,10 +3475,6 @@ button.bead::after {
   background: var(--sunken);
 }
 
-.emoji-hint {
-  max-width: 290px;
-  padding: 8px 6px 2px;
-}
 
 @media (max-width: 760px) {
   .notes-grid {
@@ -4181,11 +4177,6 @@ button.bead::after {
   font-weight: 600;
 }
 
-.setrow-hint {
-  margin-top: 2px;
-  font-size: calc(13px * var(--ts));
-  color: var(--ink-3);
-}
 
 .setrow-control {
   flex: none;

@@ -417,7 +417,6 @@ function NoteEditor({ note }: { note: Note }) {
               </button>
             ))}
           </div>
-          <p className="hint emoji-hint">All emoji: Control-Command-Space on the Mac, the emoji key on iPhone.</p>
         </Popover>
       )}
 

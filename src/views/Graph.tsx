@@ -274,10 +274,6 @@ export function Graph({
             </li>
           ))}
         </ul>
-        <p className="hint">
-          Wider blocks hold more open work. Point at a block or square to see its name (on iPhone, tap it once; tap
-          again to open). Click a block for its details; use the magnifier, or double-click, to zoom in.
-        </p>
       </div>
     </>
   );

@@ -190,7 +190,6 @@ export function Timeline() {
     <div className="view view-wide">
       <ViewHead
         title="Timeline"
-        summary="Drag a bar to move it, or its ends to change start and end. Drag across an empty row, or tap it, to give an item dates."
       >
         <label className="toggle">
           <input type="checkbox" checked={withUndated} onChange={(e) => setWithUndated(e.target.checked)} />

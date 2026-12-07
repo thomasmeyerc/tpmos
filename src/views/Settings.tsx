@@ -125,7 +125,6 @@ function DeletedPanel() {
   const shown = all ? groups : groups.slice(0, 10);
   return (
     <div className="form">
-      <p>Deleting never wipes anything. Restore brings an item back where it was, with everything that was deleted along with it.</p>
       {groups.length === 0 ? (
         <p className="hint">Nothing has been deleted.</p>
       ) : (
@@ -187,7 +186,6 @@ function BackupPanel() {
 
   return (
     <div className="form">
-      <p>A backup is one file with your whole pyramid, notes and logs. Restoring merges it with what is here and never deletes anything.</p>
       <div className="btnrow">
         <button type="button" className="btn" onClick={download}>
           Download backup
@@ -242,14 +240,13 @@ const ACCENTS: { id: Accent; name: string }[] = [
 ];
 
 /** One setting: what it is on the left, the control on the right (below it on a phone). */
-function Row({ label, hint, children, id }: { label: string; hint?: string; children: ReactNode; id?: string }) {
+function Row({ label, children, id }: { label: string; children: ReactNode; id?: string }) {
   return (
     <div className="setrow">
       <div className="setrow-text">
         <label className="setrow-label" htmlFor={id}>
           {label}
         </label>
-        {hint && <p className="setrow-hint">{hint}</p>}
       </div>
       <div className="setrow-control">{children}</div>
     </div>
@@ -362,7 +359,6 @@ function MenuEditor({ s }: { s: Prefs }) {
           ))}
         </div>
       )}
-      <p className="hint">The iPhone tab bar has room for four. Everything else in the menu is under “More”.</p>
     </div>
   );
 }
@@ -382,7 +378,7 @@ export function Settings() {
 
   return (
     <div className="view settings">
-      <ViewHead title="Settings" focus={false} summary="Changes apply at once and are kept on this device." />
+      <ViewHead title="Settings" focus={false} />
 
       <section className="section" id="sync" ref={syncRef}>
         <h2 className="section-title">Sync between devices</h2>
@@ -404,7 +400,7 @@ export function Settings() {
             ]}
           />
         </Row>
-        <Row label="Accent colour" hint="Marks today, what is in progress and your focus.">
+        <Row label="Accent colour">
           <div className="swatches" role="radiogroup" aria-label="Accent colour">
             {ACCENTS.map((a) => (
               <button
@@ -435,7 +431,7 @@ export function Settings() {
             ]}
           />
         </Row>
-        <Row label="Spacing" hint="Compact fits more on the screen.">
+        <Row label="Spacing">
           <Choice
             label="Spacing"
             value={s.density}
@@ -446,10 +442,10 @@ export function Settings() {
             ]}
           />
         </Row>
-        <Row label="Expressive headings" hint="Off uses the same plain typeface for headings as for text.">
+        <Row label="Expressive headings">
           <Switch label="Expressive headings" on={s.expressiveHeadings} onChange={(expressiveHeadings) => set({ expressiveHeadings })} />
         </Row>
-        <Row label="Reduce motion" hint="Turns off animations such as opening branches.">
+        <Row label="Reduce motion">
           <Switch label="Reduce motion" on={s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
         </Row>
         <Row label="Typeface in notes">
@@ -467,7 +463,7 @@ export function Settings() {
       </Group>
 
       <Group title="Menu and navigation">
-        <Row label="Open on" hint="The screen TPMos shows when you open it.">
+        <Row label="Open on">
           <select
             id="startview"
             className="field field-inline"
@@ -482,7 +478,7 @@ export function Settings() {
             ))}
           </select>
         </Row>
-        <Row label="Counts in the menu" hint="The number of tasks for today and in the inbox.">
+        <Row label="Counts in the menu">
           <Switch label="Counts in the menu" on={s.showCounts} onChange={(showCounts) => set({ showCounts })} />
         </Row>
         <div className="setrow setrow-block">
@@ -494,7 +490,7 @@ export function Settings() {
       </Group>
 
       <Group title="Pyramid">
-        <Row label="Levels open in the outline" hint="Until you open or close a branch yourself.">
+        <Row label="Levels open in the outline">
           <Choice
             label="Levels open in the outline"
             value={s.openDepth}
@@ -513,13 +509,12 @@ export function Settings() {
         <Row label="Progress bars in the outline">
           <Switch label="Progress bars in the outline" on={s.showProgress} onChange={(showProgress) => set({ showProgress })} />
         </Row>
-        <Row label="Path under each task" hint="Shows what a task belongs to in To do, Inbox and Review.">
+        <Row label="Path under each task">
           <Switch label="Path under each task" on={s.showPaths} onChange={(showPaths) => set({ showPaths })} />
         </Row>
         <div className="setrow setrow-block">
           <div className="setrow-text">
             <span className="setrow-label">Names of the levels</span>
-            <p className="setrow-hint">Use your own words, for example “Key result” instead of “Objective”.</p>
           </div>
           <div className="levelnames">
             {KINDS.map((k) => (
@@ -540,7 +535,7 @@ export function Settings() {
       </Group>
 
       <Group title="To do and check-ins">
-        <Row label="Look ahead" hint="How far “Coming up” in To do reaches.">
+        <Row label="Look ahead">
           <Choice
             label="Look ahead"
             value={s.horizon}
@@ -555,7 +550,7 @@ export function Settings() {
         <Row label="Show what is done today">
           <Switch label="Show what is done today" on={s.showDoneToday} onChange={(showDoneToday) => set({ showDoneToday })} />
         </Row>
-        <Row label="Ask to rate ongoing items after" hint="A rating older than this fades and asks for a check-in.">
+        <Row label="Ask to rate ongoing items after">
           <Choice
             label="Ask to rate ongoing items after"
             value={s.checkInDays}

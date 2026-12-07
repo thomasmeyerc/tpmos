@@ -26,7 +26,6 @@ export function Inbox() {
       <ViewHead
         focus={false}
         title="Inbox"
-        summary="Things that do not have a place in the pyramid yet. File them when you know where they belong."
       >
         {closed > 0 && (
           <label className="toggle">

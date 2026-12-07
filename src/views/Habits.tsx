@@ -146,7 +146,7 @@ export function Habits() {
               ]
                 .filter(Boolean)
                 .join(', ')
-            : 'The things you keep doing in the background. They stay out of To do.'
+            : undefined
         }
       />
 

@@ -83,7 +83,7 @@ export function Pyramid() {
 
   return (
     <div className="view view-wide">
-      <ViewHead title={scope ? scope.title : 'Pyramid'} summary={scope ? undefined : 'From the top goal down to single tasks.'}>
+      <ViewHead title={scope ? scope.title : 'Pyramid'}>
         <label className="toggle">
           <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
           Show finished

@@ -310,15 +310,6 @@ export function Detail({ item }: { item: Item }) {
                 <Icon name="habit" size={15} /> Habit
               </button>
             </div>
-            <p className="hint">
-              {item.chore
-                ? 'Just needs doing. Stays outside the pyramid and shows in To do.'
-                : isHabit(item)
-                  ? 'Runs in the background. Shows in Habits, not in To do. Choose how often under Repeat, or make it ongoing to rate it.'
-                  : item.parentId
-                    ? 'Moves the pyramid forward. Shows in To do with what it serves.'
-                    : 'Not filed yet. Give it a place in the pyramid, or make it a chore.'}
-            </p>
           </div>
         )}
 

@@ -186,7 +186,7 @@ export function Stats() {
 
   return (
     <div className="view view-wide stats">
-      <ViewHead title="Statistics" summary="What got done, how much of it moved your goals, how your habits hold up, and when you finish things.">
+      <ViewHead title="Statistics">
         <div className="seg seg-small" role="radiogroup" aria-label="Period">
           {RANGES.map((r) => (
             <button
