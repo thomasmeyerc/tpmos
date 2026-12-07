@@ -519,3 +519,24 @@ test.describe('pyramid on a narrow screen', () => {
     await expectNoSidewaysScroll(page);
   });
 });
+
+test.describe('reminders', () => {
+  test('Settings has Reminders, and says what they need when this copy cannot send them', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Settings');
+    await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible();
+    const toggle = page.getByRole('switch', { name: 'Reminders on this device' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    // The test build has no sync, so the switch explains instead of asking for permission.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText('Reminders need sync, which is not set up in this copy of the app.')).toBeVisible();
+  });
+
+  test('a link from a reminder opens the view it is about', async ({ page }) => {
+    await openWithSample(page);
+    await page.goto('/?view=habits');
+    await expect(page.getByRole('heading', { name: 'Habits', exact: true, level: 1 })).toBeVisible();
+    await expect(page).not.toHaveURL(/view=/);
+  });
+});

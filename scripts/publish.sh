@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 # signed-in owner, and new sign-ups are switched off.
 export VITE_SUPABASE_URL="${VITE_SUPABASE_URL:-https://lapmrjwpqcavyfflsvgy.supabase.co}"
 export VITE_SUPABASE_ANON_KEY="${VITE_SUPABASE_ANON_KEY:-sb_publishable_Mi8We4C527V3zSBvRWJDVQ_MwFFCwWH}"
+# Reminders: the public half of the key that signs them (the private half is a GitHub secret,
+# used by .github/workflows/reminders.yml). Public by design.
+export VITE_VAPID_PUBLIC_KEY="${VITE_VAPID_PUBLIC_KEY:-BA8pnHIPL0xtpMO1qBrhStCOQCT4u-W_wMob04iUE20WXHS5mZGNWj1ciHqY0zdTLGtrZ5EpK9rJ-3nHVIB-YqQ}"
 # Nothing goes live unless every check passes: types, lint, unit tests with coverage, and the
 # browser tests on desktop and iPhone size. Skip the browser tests only in an emergency:
 #   SKIP_E2E=1 sh scripts/publish.sh

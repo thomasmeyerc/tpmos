@@ -210,3 +210,27 @@ export async function signIn(email: string, password: string): Promise<string | 
 export async function signOut() {
   await client?.auth.signOut();
 }
+
+/** A device that gets reminders, as stored for the scheduled sender. */
+export interface PushRow {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  time_zone: string;
+  morning_at: string | null;
+  evening_at: string | null;
+  week_starts_on: number;
+}
+
+/** Saves this device's reminder subscription and times. Returns an error message, or null. */
+export async function savePushSubscription(row: PushRow): Promise<string | null> {
+  if (!client || !state.email) return 'Sign in to sync first: reminders are sent from the sync database.';
+  const { error } = await client.from('push_subscriptions').upsert({ ...row, updated_at: new Date().toISOString() });
+  if (!error) return null;
+  return /push_subscriptions/.test(error.message) ? 'The database needs an update: run supabase/schema.sql again.' : error.message;
+}
+
+export async function removePushSubscription(endpoint: string): Promise<void> {
+  if (!client || !state.email) return;
+  await client.from('push_subscriptions').delete().eq('endpoint', endpoint);
+}

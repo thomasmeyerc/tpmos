@@ -53,6 +53,20 @@ gets a browser test. Coverage thresholds in `vite.config.ts` go up when coverage
    rows to the signed-in owner.
 5. Publish again (`sh scripts/publish.sh`). In the app, open Settings and sign in on each device.
 
+## Reminders (once)
+
+Reminders are push notifications: a morning list of what is planned or due, and an evening nudge
+about habits not kept yet. A scheduled GitHub Action (`.github/workflows/reminders.yml`) sends them
+every 15 minutes from the sync database, so they arrive with the app closed.
+
+1. Run `supabase/schema.sql` again in the Supabase SQL editor (it adds the `push_subscriptions` table).
+2. In GitHub, Settings > Secrets and variables > Actions, add two repository secrets:
+   - `SUPABASE_SERVICE_ROLE_KEY`: Supabase, Project settings > API keys, the secret (service_role) key.
+   - `VAPID_PRIVATE_KEY`: the private half of the public key in `scripts/publish.sh`.
+3. On iPhone, open TPMos from the Home Screen, then Settings > Reminders, and turn them on.
+
+To try the sender without sending anything: `DRY_RUN=1 SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run reminders`.
+
 ## Published app
 
 Live at **https://thomasmeyerc.github.io/tpmos/** (GitHub Pages, `gh-pages` branch of

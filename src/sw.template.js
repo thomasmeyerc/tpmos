@@ -46,3 +46,38 @@ self.addEventListener('fetch', (event) => {
   // Everything else is named by its content, so the saved copy is always right.
   event.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)));
 });
+
+// Reminders, sent by the scheduled job even when the app is closed.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: 'TPMos', body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'TPMos', {
+      body: data.body || '',
+      tag: data.tag || 'tpmos',
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-192.png',
+      data: { view: data.view || 'today' },
+    }),
+  );
+});
+
+// A tap on a reminder opens the app on the view it is about.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const view = (event.notification.data && event.notification.data.view) || 'today';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const open = wins.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) {
+        open.postMessage({ type: 'tpmos:open', view });
+        return open.focus();
+      }
+      return self.clients.openWindow(new URL(`./?view=${view}`, self.registration.scope).href);
+    }),
+  );
+});

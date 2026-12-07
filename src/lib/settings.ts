@@ -42,6 +42,13 @@ export interface Settings {
   /** 1 = Monday, 0 = Sunday. */
   weekStartsOn: 0 | 1;
   clock: '24h' | '12h';
+
+  /** Reminders on this device (push notifications, sent on a schedule). */
+  reminders: boolean;
+  /** "HH:MM" for the morning list of today's tasks, or null for none. */
+  morningAt: string | null;
+  /** "HH:MM" for the evening nudge about habits left, or null for none. */
+  eveningAt: string | null;
 }
 
 export const MENU_VIEWS: MenuView[] = ['pyramid', 'today', 'habits', 'timeline', 'stats', 'notes'];
@@ -77,6 +84,9 @@ export const DEFAULTS: Settings = {
   checkInDays: 7,
   weekStartsOn: 1,
   clock: '24h',
+  reminders: false,
+  morningAt: '07:30',
+  eveningAt: '20:00',
 };
 
 const KEY = 'lifeos.settings';
