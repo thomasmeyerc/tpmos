@@ -29,7 +29,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'todo',
     title: 'Every day: To do',
-    text: 'Start here. One list of everything you have to do: tasks for your goals and chores, dated ones first. Switch between All, Goals and Chores above the list. What you type at the top becomes a chore; under Goals it becomes a task you give a place in the pyramid. Under each goal task you see what it serves. Habits are not here.',
+    text: 'Start here. One list of everything you have to do: tasks for your goals and chores. What is planned or due today or earlier sits on top, marked in the same colour as the number on To do in the menu; the other dated tasks follow, earliest first. Switch between All, Goals and Chores above the list. What you type at the top becomes a chore; under Goals it becomes a task you give a place in the pyramid. Under each goal task you see the item right above it. Habits are not here.',
   },
   {
     icon: 'habit',
@@ -59,12 +59,22 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'pyramid',
     title: 'When plans change: Pyramid and Timeline',
-    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Switch to Graph to see the whole pyramid as one picture. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
+    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Outline to Map to see the whole pyramid as one picture. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
   },
   {
     icon: 'pin',
     title: 'To concentrate: Focus',
-    text: 'Open any item and pin it. It becomes a shortcut, and choosing it narrows every view to that branch. Pin Current job and TPMos becomes your work system; choose Everything to see your whole life again.',
+    text: 'Open any item and use the pin at the top to add it to Focus. It becomes a shortcut, and choosing it narrows every view to that branch. Drag the shortcuts to put them in the order you like. Pin Current job and TPMos becomes your work system; choose Everything to see your whole life again.',
+  },
+  {
+    icon: 'search',
+    title: 'To find anything: Jump to',
+    text: 'Search every item and note by name and open it straight away. On a Mac, press ⌘K.',
+  },
+  {
+    icon: 'settings',
+    title: 'To make it yours: Settings',
+    text: 'Sign in to sync between your devices, choose theme, text size and density, pick which views are in the menu and which four sit in the iPhone tab bar, and set how long before a rating asks for a check-in. On iPhone, Settings and this page are in the More menu. Pull down at the top of any page to reload the app.',
   },
 ];
 
@@ -89,6 +99,9 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
   },
 ];
 
+/** One branch from top to bottom, as it looks in the Pyramid: a goal appears again inside an area. */
+const LADDER: Kind[] = ['goal', 'area', 'goal', 'objective', 'initiative', 'task'];
+
 /** The pyramid drawn with the same stacked bars as the app's mark, widening towards the base. */
 function PyramidFigure() {
   return (
@@ -99,8 +112,8 @@ function PyramidFigure() {
           <span className="pyrfig-line pyrfig-down" />
         </div>
         <ol className="pyrfig-bars">
-          {KINDS.map((k, i) => (
-            <li key={k} style={{ width: `${36 + i * 16}%` }}>
+          {LADDER.map((k, i) => (
+            <li key={i} style={{ width: `${34 + i * 13}%` }}>
               <KindIcon kind={k} size={17} />
               {KIND_LABEL[k]}
             </li>
@@ -113,7 +126,8 @@ function PyramidFigure() {
       </div>
       <figcaption>
         Read down to plan: each level says <em>how</em> the one above it gets done. Read up to check: each level says{' '}
-        <em>why</em> the one below it matters. Finished tasks fill the progress bars all the way to the top.
+        <em>why</em> the one below it matters. An area can hold goals of its own, so Goal shows up twice. Finished
+        tasks fill the progress bars all the way to the top.
       </figcaption>
     </figure>
   );
@@ -208,8 +222,9 @@ export function About() {
         <p>
           Progress is counted, not estimated: the bar on an item shows how many of the tasks below it are done. Work
           you mark as dropped leaves the count, so dropping something is an honest way to make progress. A task has
-          two dates with different jobs: the day you plan to work on it, which puts it under today in To do, and the
-          day it is due, which makes it overdue when it passes.
+          two dates with different jobs: the day you plan to work on it and the day it is due. When either one is
+          today or has passed, the task counts in the number on To do and moves to the top of the list; a due day
+          that has passed shows in red.
         </p>
       </section>
 
@@ -231,8 +246,8 @@ export function About() {
           ))}
         </div>
         <p>
-          They carry the loop mark and the colour of their rating everywhere. A rating fades after a week as a nudge
-          to check in; Habits and the weekly review let you rate them in one tap.
+          They carry the loop mark and the colour of their rating everywhere. A rating fades after a week (you can
+          change this in Settings) as a nudge to check in; Habits and the weekly review let you rate them in one tap.
         </p>
       </section>
     </div>

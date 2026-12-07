@@ -263,6 +263,29 @@ test.describe('pyramid outline type', () => {
   });
 });
 
+test.describe('How it works', () => {
+  test('the pyramid figure has the levels and icons of the real Pyramid', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    const icons = await page.locator('.tree .kind').evaluateAll((els) =>
+      Object.fromEntries(els.map((el) => [el.getAttribute('aria-label'), el.querySelector('svg')!.innerHTML])),
+    );
+    await goTo(page, 'How it works');
+    const bars = page.locator('.pyrfig-bars li');
+    await expect(bars).toHaveText(['Goal', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
+    for (const bar of await bars.all()) {
+      const kind = bar.locator('.kind');
+      const name = (await kind.getAttribute('aria-label'))!;
+      if (icons[name]) expect(await kind.locator('svg').innerHTML()).toBe(icons[name]);
+    }
+    // No bar is singled out: they all look the same, as rows do in the Pyramid.
+    const bgs = await bars.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+    expect(new Set(bgs).size).toBe(1);
+    // Names of things that are no longer in the app.
+    await expect(page.locator('.view')).not.toContainText('Graph');
+  });
+});
+
 test.describe('where you are', () => {
   test('the path says Everything only at the top', async ({ page }) => {
     await openWithSample(page);
