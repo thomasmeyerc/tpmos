@@ -55,7 +55,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'settings',
     title: 'To make it yours: Settings',
-    text: 'Sign in to sync between your devices, choose theme, text size and density, pick which views are in the menu and which four sit in the iPhone tab bar, and set how long before a rating asks for a check-in. On iPhone, Settings and this page are in the More menu. Pull down at the top of any page to reload the app.',
+    text: 'Sign in to sync between your devices, and turn on Reminders for a morning list of what is due and an evening nudge about habits left (on iPhone, open TPMos from the Home Screen first). Choose theme, text size and density, pick which views are in the menu and which four sit in the iPhone tab bar, and set how long before a rating asks for a check-in. On iPhone, Settings and this page are in the More menu. Pull down at the top of any page to reload the app.',
   },
 ];
 

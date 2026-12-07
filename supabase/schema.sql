@@ -50,6 +50,22 @@ create table if not exists public.notes (
   server_at   timestamptz not null default now()
 );
 
+-- Devices that get reminders. The scheduled sender (.github/workflows/reminders.yml) reads this
+-- with the service key; the app only ever touches the rows of the signed-in owner.
+create table if not exists public.push_subscriptions (
+  endpoint        text primary key,
+  user_id         uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  p256dh          text not null,
+  auth            text not null,
+  time_zone       text not null,
+  morning_at      text,   -- 'HH:MM', or null for no morning reminder
+  evening_at      text,   -- 'HH:MM', or null for no evening reminder
+  week_starts_on  smallint not null default 1,
+  morning_sent    date,   -- the day (in time_zone) the last one went out
+  evening_sent    date,
+  updated_at      timestamptz not null default now()
+);
+
 -- Added after the first version: safe to run on a database created before these existed.
 alter table public.items add column if not exists ongoing boolean not null default false;
 alter table public.items add column if not exists rating smallint check (rating between 1 and 5);
@@ -91,13 +107,14 @@ create trigger notes_stamp before insert or update on public.notes
 
 -- Let signed-in users reach the tables through the app's API. New Supabase projects no longer
 -- always do this by default; the policies below still limit everyone to their own rows.
-grant select, insert, update, delete on public.items, public.log_entries, public.notes to authenticated;
-revoke all on public.items, public.log_entries, public.notes from anon;
+grant select, insert, update, delete on public.items, public.log_entries, public.notes, public.push_subscriptions to authenticated;
+revoke all on public.items, public.log_entries, public.notes, public.push_subscriptions from anon;
 
 -- Only the signed-in owner can read or write their rows.
 alter table public.items enable row level security;
 alter table public.log_entries enable row level security;
 alter table public.notes enable row level security;
+alter table public.push_subscriptions enable row level security;
 
 drop policy if exists items_owner on public.items;
 create policy items_owner on public.items for all to authenticated
@@ -109,6 +126,10 @@ create policy log_entries_owner on public.log_entries for all to authenticated
 
 drop policy if exists notes_owner on public.notes;
 create policy notes_owner on public.notes for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+drop policy if exists push_subscriptions_owner on public.push_subscriptions;
+create policy push_subscriptions_owner on public.push_subscriptions for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- Push changes to the other device as they happen.

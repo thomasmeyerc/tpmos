@@ -12,6 +12,9 @@ import {
 } from '../lib/settings';
 import { KINDS } from '../lib/types';
 import { signIn, signOut, syncConfigured, syncNow } from '../lib/sync';
+import { eveningReminder, morningReminder, DEFAULT_EVENING, DEFAULT_MORNING } from '../lib/reminders';
+import { today } from '../lib/dates';
+import { disableReminders, enableReminders, pushSupport, testReminder, updateReminderTimes } from '../push';
 import { store, takeSyncWanted, useData, useSettings, useSync } from '../state';
 import { ViewHead } from '../components/ViewHead';
 
@@ -295,6 +298,113 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Reminders as notifications: a morning list of what is planned or due, and an evening nudge
+ * about habits not kept yet. They are sent from the sync database on a schedule, so the device
+ * must be signed in, and on iPhone the app must be on the Home Screen.
+ */
+function Reminders({ s }: { s: Prefs }) {
+  const sync = useSync();
+  const { ix, logs } = useData();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const support = pushSupport();
+  const now = today();
+  const morning = morningReminder(ix, now);
+  const evening = eveningReminder(ix, logs.values(), now);
+
+  const run = async (fn: () => Promise<string | null | void>) => {
+    setBusy(true);
+    setMessage(null);
+    const error = await fn();
+    setBusy(false);
+    if (error) setMessage(error);
+  };
+  const setTime = (patch: Partial<Prefs>) => {
+    updateSettings(patch);
+    void run(updateReminderTimes);
+  };
+
+  let note: string | null = null;
+  if (support === 'no-sync') note = 'Reminders need sync, which is not set up in this copy of the app.';
+  else if (support === 'not-installed') note = 'On iPhone, reminders work once TPMos is on the Home Screen: tap Share, then Add to Home Screen, and open it from there.';
+  else if (support === 'unsupported') note = 'This browser cannot show notifications from web apps.';
+  else if (!sync.email) note = 'Sign in to sync above to turn on reminders. They are sent from the sync database.';
+  const ready = support === 'ok' && !!sync.email;
+
+  return (
+    <Group title="Reminders">
+      <Row label="Reminders on this device">
+        <Switch
+          label="Reminders on this device"
+          on={ready && s.reminders}
+          onChange={(on) => {
+            if (!ready || busy) return;
+            void run(on ? enableReminders : disableReminders);
+          }}
+        />
+      </Row>
+      {note && <p className="setnote hint">{note}</p>}
+      {ready && s.reminders && (
+        <>
+          <Row label="Morning: today's tasks" id="rem-morning">
+            <div className="remtime">
+              <Switch
+                label="Morning reminder"
+                on={s.morningAt !== null}
+                onChange={(on) => setTime({ morningAt: on ? DEFAULT_MORNING : null })}
+              />
+              {s.morningAt !== null && (
+                <input
+                  id="rem-morning"
+                  className="field remtime-input"
+                  type="time"
+                  value={s.morningAt}
+                  onChange={(e) => e.target.value && setTime({ morningAt: e.target.value })}
+                />
+              )}
+            </div>
+          </Row>
+          <Row label="Evening: habits left" id="rem-evening">
+            <div className="remtime">
+              <Switch
+                label="Evening reminder"
+                on={s.eveningAt !== null}
+                onChange={(on) => setTime({ eveningAt: on ? DEFAULT_EVENING : null })}
+              />
+              {s.eveningAt !== null && (
+                <input
+                  id="rem-evening"
+                  className="field remtime-input"
+                  type="time"
+                  value={s.eveningAt}
+                  onChange={(e) => e.target.value && setTime({ eveningAt: e.target.value })}
+                />
+              )}
+            </div>
+          </Row>
+          <div className="setnote hint">
+            <p>
+              Today they would say: <strong>{morning ? morning.title : 'nothing in the morning (no tasks due)'}</strong>
+              {' · '}
+              <strong>{evening ? evening.title : 'nothing in the evening (habits kept)'}</strong>
+            </p>
+            <p>A reminder with nothing to say is skipped. They can arrive up to 15 minutes after the time set.</p>
+            <button type="button" className="btn btn-small" disabled={busy} onClick={() => void run(testReminder)}>
+              Show a test notification
+            </button>
+          </div>
+        </>
+      )}
+      {message && (
+        <p className="setnote warn" role="alert">
+          {message}
+        </p>
+      )}
+    </Group>
+  );
+}
+
 /** The menu in order: move items up or down, hide them, and choose which four sit in the iPhone tab bar. */
 function MenuEditor({ s }: { s: Prefs }) {
   const hidden = MENU_VIEWS.filter((v) => !s.menu.includes(v));
@@ -382,6 +492,8 @@ export function Settings() {
           <SyncPanel />
         </div>
       </section>
+
+      <Reminders s={s} />
 
       <Group title="Appearance">
         <Row label="Theme">

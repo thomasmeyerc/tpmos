@@ -1,0 +1,38 @@
+name: Reminders
+
+# Sends the morning and evening reminders (push notifications) that are due. Every device that
+# turned reminders on in Settings is stored in the push_subscriptions table of the sync database.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_SERVICE_ROLE_KEY  Supabase: Project settings > API keys > secret / service_role key
+#   VAPID_PRIVATE_KEY          the private half of VAPID_PUBLIC_KEY below
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Send the reminders that are due
+        run: npm run reminders
+        env:
+          SUPABASE_URL: https://lapmrjwpqcavyfflsvgy.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VAPID_PUBLIC_KEY: BA8pnHIPL0xtpMO1qBrhStCOQCT4u-W_wMob04iUE20WXHS5mZGNWj1ciHqY0zdTLGtrZ5EpK9rJ-3nHVIB-YqQ
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

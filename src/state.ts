@@ -85,9 +85,25 @@ function load(): Ui {
     if (saved.pyramidMode === 'stack' || saved.pyramidMode === 'graph') saved.pyramidMode = 'pyramid';
     // Focus was removed; a saved focus is forgotten.
     delete saved.scopeId;
-    return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}) };
+    return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}), ...linkedView() };
   } catch {
-    return base;
+    return { ...base, ...linkedView() };
+  }
+}
+
+const VIEWS: View[] = ['pyramid', 'today', 'habits', 'timeline', 'stats', 'notes', 'about', 'settings'];
+
+/** A view named in the address (?view=today), as a tapped reminder opens the app. Read once, then cleared. */
+function linkedView(): { view?: View } {
+  try {
+    const url = new URL(location.href);
+    const v = url.searchParams.get('view') as View | null;
+    if (!v) return {};
+    url.searchParams.delete('view');
+    history.replaceState(null, '', url.href);
+    return VIEWS.includes(v) ? { view: v } : {};
+  } catch {
+    return {};
   }
 }
 
