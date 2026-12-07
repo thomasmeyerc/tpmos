@@ -45,7 +45,7 @@ export interface Ui {
   /** Branches the user opened or closed by hand; anything else follows the default. */
   expanded: Record<string, boolean>;
   /** How the Pyramid view draws the pyramid. */
-  pyramidMode: 'outline' | 'stack';
+  pyramidMode: 'nested' | 'pyramid';
   /** The note open in Notes. */
   noteId: string | null;
   /** The filter and sort on each screen that has one. */
@@ -70,7 +70,7 @@ function load(): Ui {
     view: 'pyramid',
     selectedId: null,
     expanded: {},
-    pyramidMode: 'outline',
+    pyramidMode: 'nested',
     noteId: null,
     filters: {},
     saved: {},
@@ -80,8 +80,9 @@ function load(): Ui {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     // Review and Inbox were removed; a saved view of either opens the pyramid.
     if (saved.view === 'review' || saved.view === 'inbox') saved.view = 'pyramid';
-    // The Map was replaced by the stacked pyramid.
-    if (saved.pyramidMode === 'graph') saved.pyramidMode = 'stack';
+    // Outline is now called Nested, and Stacked (once the Map) is now called Pyramid.
+    if (saved.pyramidMode === 'outline') saved.pyramidMode = 'nested';
+    if (saved.pyramidMode === 'stack' || saved.pyramidMode === 'graph') saved.pyramidMode = 'pyramid';
     // Focus was removed; a saved focus is forgotten.
     delete saved.scopeId;
     return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}) };
@@ -171,6 +172,6 @@ export function useFilter(key: string): ItemFilter {
   return { ...EMPTY_FILTER, ...(filters[key] ?? {}) };
 }
 export const setExpanded = (id: string, open: boolean) => setUi({ expanded: { ...ui.expanded, [id]: open } });
-/** Opens every branch on the way to an item, so it can be seen in the outline. */
+/** Opens every branch on the way to an item, so it can be seen in the nested list. */
 export const revealPath = (ids: string[]) =>
   setUi({ expanded: { ...ui.expanded, ...Object.fromEntries(ids.map((id) => [id, true])) } });

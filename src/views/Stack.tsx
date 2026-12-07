@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { layoutStack, taskState, type StackBlock } from '../lib/stack';
+import { layoutStacks, taskState, type StackBlock, type StackLayout } from '../lib/stack';
 import { needsAttention } from '../lib/tree';
 import { KIND_LABEL, type Kind } from '../lib/types';
 import { today } from '../lib/dates';
@@ -9,22 +9,59 @@ import { openItem, useData, useUi } from '../state';
 const CHAR = 6.9;
 const GAP = 3;
 
+type Highlight = { keep: Set<string>; context: Set<string> } | null;
+
 /**
  * The pyramid as a triangle of stacked bands, like the app's mark: the goal at the tip, then a
  * band per level, each split into its items and filled from the left as work gets done. Tasks
- * form the base, coloured by how they stand.
+ * form the base, coloured by how they stand. Each goal at the top gets a pyramid of its own.
  */
-export function Stack({
-  showFinished,
-  highlight,
-}: {
-  showFinished: boolean;
-  highlight: { keep: Set<string>; context: Set<string> } | null;
-}) {
+export function Stack({ showFinished, highlight }: { showFinished: boolean; highlight: Highlight }) {
   const { ix } = useData();
+  const pyramids = useMemo(() => layoutStacks(ix, showFinished), [ix, showFinished]);
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div className="stk" ref={box}>
+      {width > 0 &&
+        pyramids.map(({ goal, layout }) => <OnePyramid key={goal.id} title={goal.title} layout={layout} width={width} highlight={highlight} />)}
+      {pyramids.length > 0 && (
+        <ul className="stk-key" aria-label="Colours">
+          <li>
+            <i className="stk-key-fill" /> Done
+          </li>
+          <li>
+            <i className="stk-key-today" /> Due now
+          </li>
+          <li>
+            <i className="stk-key-active" /> In progress
+          </li>
+          <li>
+            <i className="stk-key-late" /> Late or blocked
+          </li>
+          <li>
+            <i className="stk-key-todo" /> Not started
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function OnePyramid({ title, layout, width, highlight }: { title: string; layout: StackLayout; width: number; highlight: Highlight }) {
   const { selectedId } = useUi();
   const now = today();
-  const layout = useMemo(() => layoutStack(ix, showFinished), [ix, showFinished]);
   const parentIds = useMemo(() => new Set(layout.blocks.map((b) => b.item.parentId)), [layout]);
   /** Tasks on the base row whose parent sits more than one row up: the parent reaches down to them. */
   const fillers = useMemo(() => {
@@ -39,20 +76,8 @@ export function Stack({
   }, [layout]);
   /** A task at the base: drawn in its state's colour instead of filling up. */
   const leafTask = (b: StackBlock) => b.item.kind === 'task' && !parentIds.has(b.item.id);
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
   const [peek, setPeek] = useState<{ id: string; title: string; x: number; y: number } | null>(null);
   const touch = useRef(false);
-
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setWidth(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   // A tap anywhere else puts the name away again.
   useLayoutEffect(() => {
@@ -108,10 +133,8 @@ export function Stack({
   };
 
   return (
-    <div className="stk" ref={box}>
-      {W > 0 && R > 0 && (
         <div className="stk-canvas" style={{ height: H }}>
-          <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="stk-svg" role="group" aria-label="The pyramid">
+          <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="stk-svg" role="group" aria-label={`Pyramid for ${title || 'untitled goal'}`}>
             {Array.from({ length: R }, (_, r) => {
               const kind = rowKind(r);
               const y = top(r) + h / 2;
@@ -184,26 +207,5 @@ export function Stack({
             </div>
           )}
         </div>
-      )}
-      {R > 0 && (
-        <ul className="stk-key" aria-label="Colours">
-          <li>
-            <i className="stk-key-fill" /> Done
-          </li>
-          <li>
-            <i className="stk-key-today" /> Due now
-          </li>
-          <li>
-            <i className="stk-key-active" /> In progress
-          </li>
-          <li>
-            <i className="stk-key-late" /> Late or blocked
-          </li>
-          <li>
-            <i className="stk-key-todo" /> Not started
-          </li>
-        </ul>
-      )}
-    </div>
   );
 }

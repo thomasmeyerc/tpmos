@@ -99,6 +99,7 @@ export function NewItemDialog({
               key={k}
               role="radio"
               aria-checked={kind === k}
+              aria-label={KIND_LABEL[k]}
               className={`kindpick-opt${kind === k ? ' is-on' : ''}`}
               onClick={() => chooseKind(k)}
             >

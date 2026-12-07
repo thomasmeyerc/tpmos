@@ -23,7 +23,7 @@ import {
   visibleRows,
 } from './tree';
 import { dayScores, habitDays, habitStats, periodsBetween } from './habits';
-import { layoutStack, taskState } from './stack';
+import { layoutStack, layoutStacks, taskState } from './stack';
 import { childKinds, parentKinds, type Item, type LogEntry, type Note } from './types';
 import { backspaceAtStart, newBlock, numbering, parseLine, pasteLines, shortcut, splitBlock } from './notes';
 import { kindBlocked, logsFor } from './store';
@@ -292,7 +292,7 @@ describe('sync between two devices', () => {
   });
 });
 
-describe('stacked pyramid', () => {
+describe('pyramid view', () => {
   function pyramid() {
     const { store } = device();
     store.seedStarter();
@@ -317,7 +317,7 @@ describe('stacked pyramid', () => {
     store.createItem({ title: 'Stretch', parentId: o.id, kind: 'task' });
     const empty = store.createItem({ title: 'Wealth', parentId: g.id, kind: 'objective' });
 
-    const { blocks, rows } = layoutStack(store.ix, true);
+    const { blocks, rows } = layoutStack(store.ix, g, true);
     const at = (id: string) => blocks.find((b) => b.item.id === id)!;
     expect(rows).toBe(4);
     expect(blocks.filter((b) => b.item.kind === 'task').every((b) => b.row === 3)).toBe(true);
@@ -331,13 +331,13 @@ describe('stacked pyramid', () => {
     expect(Math.max(...kidsOfRun.map((b) => b.f1))).toBeCloseTo(at(i.id).f1);
 
     // Without finished work the done task leaves, and Run is half as wide.
-    const open = layoutStack(store.ix, false);
+    const open = layoutStack(store.ix, g, false);
     expect(open.blocks.some((b) => b.item.id === done.id)).toBe(false);
   });
 
   it('never lets blocks on the same row overlap, and leaves unplaced tasks out', () => {
-    const { store } = pyramid();
-    const { blocks } = layoutStack(store.ix, true);
+    const { store, job } = pyramid();
+    const { blocks } = layoutStack(store.ix, job, true);
     const overlaps = blocks.flatMap((p) =>
       blocks
         .filter((q) => p !== q && p.row <= q.lastRow && q.row <= p.lastRow && p.f0 < q.f1 - 1e-9 && q.f0 < p.f1 - 1e-9)
@@ -349,15 +349,30 @@ describe('stacked pyramid', () => {
   });
 
   it('can leave finished work out', () => {
-    const { store, objective, four, b } = pyramid();
+    const { store, job, objective, four, b } = pyramid();
     const titles = (show: boolean) =>
-      layoutStack(store.ix, show)
+      layoutStack(store.ix, job, show)
         .blocks.filter((x) => isUnder(store.ix, x.item, objective.id))
         .map((x) => x.item.title);
     expect(titles(true)).toEqual(['Objective', 'Initiative A', 'one', 'two', 'three', 'Initiative B', 'four']);
     store.toggleDone(four.id);
     store.setStatus(b.id, 'done');
     expect(titles(false)).toEqual(['Objective', 'Initiative A', 'one', 'two', 'three']);
+  });
+
+  it('draws a pyramid for every goal, ongoing branches included', () => {
+    const { store, job } = pyramid();
+    const life = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
+    const health = store.createItem({ title: 'Health', parentId: life.id, kind: 'objective' });
+    store.setOngoing(health.id, true);
+    store.createItem({ title: 'Run', parentId: health.id, kind: 'task' });
+    const stacks = layoutStacks(store.ix, false);
+    expect(stacks.length).toBeGreaterThanOrEqual(2);
+    expect(stacks.some((s) => s.goal.id !== life.id && s.layout.blocks.some((x) => x.item.id === job.id))).toBe(true);
+    expect(stacks.map((s) => s.goal.id)).toContain(life.id);
+    const mine = stacks.find((s) => s.goal.id === life.id)!.layout;
+    expect(mine.blocks.map((x) => x.item.title)).toEqual(['Happy life', 'Health', 'Run']);
+    expect(mine.blocks[0]).toMatchObject({ f0: 0, f1: 1 });
   });
 
   it('marks overdue tasks before anything else', () => {
