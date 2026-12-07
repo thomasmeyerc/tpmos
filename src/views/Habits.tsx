@@ -1,17 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Crumbs, Empty, Icon } from '../components/bits';
 import { DayBubbles, HabitsGrid, Ring, StreakBadge, WeekStrip } from '../components/HabitBits';
-import { OngoingList } from '../components/OngoingList';
 import { daysUntil, FREQ_LABEL, habitStats, isDue, periodWord, type HabitStats } from '../lib/habits';
 import { relativeDate, today } from '../lib/dates';
-import { habitItems, needsCheckIn, type Index } from '../lib/tree';
+import { habitItems, type Index } from '../lib/tree';
 import type { Item, LogEntry, Repeat } from '../lib/types';
 import { openItem, store, useData, useSettings, useUi } from '../state';
 import { ViewHead } from '../components/ViewHead';
 
-type Freq = Repeat | 'standard';
-const FREQS: Freq[] = ['daily', 'weekdays', 'weekly', 'monthly', 'standard'];
-const FREQ_NAME: Record<Freq, string> = { ...FREQ_LABEL, standard: 'Standard (rated)' };
 
 function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<string, LogEntry>; now: string }) {
   const { selectedId } = useUi();
@@ -64,17 +60,13 @@ function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<st
 
 function AddHabit({ scope }: { scope: Item | undefined }) {
   const [title, setTitle] = useState('');
-  const [freq, setFreq] = useState<Freq>('daily');
+  const [freq, setFreq] = useState<Repeat>('daily');
   const submit = () => {
     const t = title.trim();
     if (!t) return;
     // Inside a focus, a new habit belongs to that branch; otherwise it stands on its own.
     const parentId = scope && scope.kind !== 'task' ? scope.id : null;
-    if (freq === 'standard') {
-      store.createItem({ title: t, parentId, kind: 'task', ongoing: true, status: 'active', start: today() });
-    } else {
-      store.createItem({ title: t, parentId, kind: 'task', repeat: freq, planned: today() });
-    }
+    store.createItem({ title: t, parentId, kind: 'task', repeat: freq, planned: today() });
     setTitle('');
   };
   return (
@@ -94,10 +86,10 @@ function AddHabit({ scope }: { scope: Item | undefined }) {
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && setTitle('')}
       />
-      <select value={freq} aria-label="How often" onChange={(e) => setFreq(e.target.value as Freq)}>
-        {FREQS.map((f) => (
+      <select value={freq} aria-label="How often" onChange={(e) => setFreq(e.target.value as Repeat)}>
+        {(Object.keys(FREQ_LABEL) as Repeat[]).map((f) => (
           <option key={f} value={f}>
-            {FREQ_NAME[f]}
+            {FREQ_LABEL[f]}
           </option>
         ))}
       </select>
@@ -108,18 +100,15 @@ function AddHabit({ scope }: { scope: Item | undefined }) {
   );
 }
 
-/**
- * Habits: the things that run in the background. Repeating habits are ticked off and build
- * streaks; standards are rated now and then. Neither shows up in To do.
- */
+/** Habits: the things that repeat in the background, ticked off to build streaks. They stay out of To do. */
 export function Habits() {
   const { ix, logs } = useData();
   const { scopeId } = useUi();
   const { weekStartsOn } = useSettings();
   const now = today();
-  const all = useMemo(() => habitItems(ix, scopeId), [ix, scopeId]);
-  const repeating = all.filter((h) => h.repeat && !h.ongoing);
-  const standards = all.filter((h) => h.ongoing);
+  const all = useMemo(() => habitItems(ix, scopeId, true), [ix, scopeId]);
+  const repeating = all.filter((h) => h.status !== 'dropped');
+  const paused = all.filter((h) => h.status === 'dropped');
   const stats = useMemo(() => new Map(repeating.map((h) => [h.id, habitStats(h, logs.values(), now)])), [repeating, logs, now]);
 
   const todayList = repeating.filter((h) => isDue(h, now) || stats.get(h.id)!.doneToday);
@@ -135,7 +124,6 @@ export function Habits() {
     const s = stats.get(h.id)!;
     return !best || s.current > best.s.current ? { item: h, s } : best;
   }, null);
-  const staleStandards = standards.filter((h) => needsCheckIn(h, now)).length;
   const allDone = todayList.length > 0 && doneToday === todayList.length;
   const daily = repeating.filter((h) => h.repeat === 'daily' || h.repeat === 'weekdays');
 
@@ -144,14 +132,7 @@ export function Habits() {
       <ViewHead
         title="Habits"
         summary={
-          all.length
-            ? [
-                todayList.length ? `${doneToday} of ${todayList.length} done today` : 'Nothing due today',
-                staleStandards ? `${staleStandards} ${staleStandards === 1 ? 'standard' : 'standards'} to check in on` : '',
-              ]
-                .filter(Boolean)
-                .join(', ')
-            : undefined
+          repeating.length ? (todayList.length ? `${doneToday} of ${todayList.length} done today` : 'Nothing due today') : undefined
         }
       />
 
@@ -212,14 +193,6 @@ export function Habits() {
         </section>
       )}
 
-      {standards.length > 0 && (
-        <section className="section">
-          <h2 className="section-title">
-            Standards <span className="section-count">{standards.length}</span>
-          </h2>
-          <OngoingList ix={ix} items={standards} />
-        </section>
-      )}
 
       {daily.length > 0 && (
         <section className="section">
@@ -239,12 +212,38 @@ export function Habits() {
         </section>
       )}
 
-      {all.length === 0 && (
-        <Empty title="No habits yet">
-          Add one above and choose how often. Daily, weekday, weekly and monthly habits are ticked off and build a
-          streak. A standard, like “No phone at dinner”, is rated instead.
-        </Empty>
+      {paused.length > 0 && (
+        <section className="section">
+          <h2 className="section-title">
+            Paused <span className="section-count">{paused.length}</span>
+          </h2>
+          <div className="sheet">
+            {paused.map((h) => (
+              <div key={h.id} className="row hrow-paused" onClick={() => openItem(h.id)}>
+                <div className="row-main">
+                  <button type="button" className="row-title" onClick={() => openItem(h.id)}>
+                    <span>{h.title || 'Untitled'}</span>
+                  </button>
+                  <span className="hrow-sub">{FREQ_LABEL[h.repeat!]}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    store.setStatus(h.id, 'todo');
+                    store.updateItem(h.id, { planned: now });
+                  }}
+                >
+                  Resume
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
+
+      {all.length === 0 && <Empty title="No habits yet">Add one above and choose how often.</Empty>}
     </div>
   );
 }

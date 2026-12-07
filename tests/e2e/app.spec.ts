@@ -23,7 +23,7 @@ test.describe('every screen', () => {
 });
 
 test.describe('item panel', () => {
-  // One of each kind from the sample data: a habit, a standard, a chore, a goal task, a goal.
+  // One of each kind from the sample data: two habits, a chore, a goal task, a dated goal task.
   for (const title of ['Stretch for 10 minutes', "Don't snack on weekdays", 'Fix the dripping kitchen tap', 'Send the survey summary to the team', 'Book physio check']) {
     test(`${title} opens without sliding sideways`, async ({ page }) => {
       const errors = watchErrors(page);
@@ -127,16 +127,46 @@ test.describe('Habits', () => {
     await expect(page.locator('.hgrid')).toBeVisible();
   });
 
-  test('a new habit appears under Today, a standard under Standards', async ({ page }) => {
+  test('a new habit appears under Today, with the chosen frequency', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Habits');
     await page.getByLabel('New habit').fill('Drink water');
     await page.getByLabel('New habit').press('Enter');
     await expect(page.locator('.section', { hasText: 'Today' }).locator('.hrow', { hasText: 'Drink water' })).toBeVisible();
-    await page.getByLabel('How often').selectOption('standard');
-    await page.getByLabel('New habit').fill('No phone at dinner');
+    await page.getByLabel('How often').selectOption('weekly');
+    await page.getByLabel('New habit').fill('Call mum');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(page.locator('.section', { hasText: 'Standards' }).getByText('No phone at dinner')).toBeVisible();
+    await expect(page.locator('.hrow', { hasText: 'Call mum' })).toContainText('Weekly');
+  });
+
+  test('a habit shows only what a habit needs: streaks, how often, notes and log', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Habits');
+    await page.locator('.hrow .row-title', { hasText: 'Stretch for 10 minutes' }).click();
+    const detail = page.locator('.detail');
+    await expect(detail.locator('.habit-panel')).toBeVisible();
+    for (const gone of ['Status', 'Timing']) await expect(detail.getByRole('radiogroup', { name: gone })).toHaveCount(0);
+    await expect(detail.getByText('How is it going?')).toHaveCount(0);
+    await expect(detail.getByText('Work on it')).toHaveCount(0);
+    await expect(detail.getByLabel('Planned day')).toHaveCount(0);
+    // Ticks show in the day row and history, not as Done lines in the log.
+    await expect(detail.locator('.log-done')).toHaveCount(0);
+    await detail.getByRole('radio', { name: 'Weekly' }).click();
+    await expect(page.locator('.hrow', { hasText: 'Stretch for 10 minutes' })).toContainText('Weekly');
+  });
+
+  test('a habit can be paused and resumed', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Habits');
+    const paused = page.locator('.section', { hasText: 'Paused' });
+    await expect(paused.getByText('Meditate')).toBeVisible();
+    await page.locator('.hrow .row-title', { hasText: 'Stretch for 10 minutes' }).click();
+    await page.locator('.detail').getByRole('button', { name: 'Pause' }).click();
+    await page.locator('.detail').getByRole('button', { name: 'Close details' }).first().click();
+    await expect(paused.getByText('Stretch for 10 minutes')).toBeVisible();
+    await expect(page.locator('.hcard', { hasText: 'Stretch for 10 minutes' })).toHaveCount(0);
+    await paused.locator('.hrow-paused', { hasText: 'Meditate' }).getByRole('button', { name: 'Resume' }).click();
+    await expect(page.locator('.section', { hasText: 'Today' }).locator('.hcard', { hasText: 'Meditate' })).toBeVisible();
   });
 });
 

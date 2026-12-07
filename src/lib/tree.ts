@@ -41,11 +41,11 @@ export function roots(ix: Index): Item[] {
 }
 
 /**
- * A habit: a task that repeats or runs on as a standard to keep, inside the pyramid or not.
- * Habits live in their own view and stay out of To do. A repeating chore is still a chore.
+ * A habit: a task that repeats and is ticked off, inside the pyramid or not. Habits live in their
+ * own view and stay out of To do. A repeating chore is still a chore.
  */
 export function isHabit(item: Item): boolean {
-  return item.kind === 'task' && !item.chore && (!!item.repeat || !!item.ongoing);
+  return item.kind === 'task' && !item.chore && !!item.repeat;
 }
 
 /** A task that just needs doing. Chores stay outside the pyramid on purpose. */
@@ -168,11 +168,11 @@ export function todoTasks(ix: Index, scopeId: string | null): Item[] {
   return openTasks(ix, scopeId).filter((t) => !isHabit(t));
 }
 
-/** Habits in the focus, plus the ones outside the pyramid, which belong to every focus. */
-export function habitItems(ix: Index, scopeId: string | null): Item[] {
+/** Habits in the focus, plus the ones outside the pyramid, which belong to every focus. Paused ones only when asked for. */
+export function habitItems(ix: Index, scopeId: string | null, withPaused = false): Item[] {
   const out: Item[] = [];
   for (const it of ix.byId.values()) {
-    if (!isHabit(it) || it.status === 'dropped') continue;
+    if (!isHabit(it) || (it.status === 'dropped' && !withPaused)) continue;
     if (parentOf(ix, it) !== null && !inScope(ix, it, scopeId)) continue;
     if (hasDroppedAncestor(ix, it)) continue;
     out.push(it);

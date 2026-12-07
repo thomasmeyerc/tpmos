@@ -609,10 +609,10 @@ describe('filter and sort', () => {
     const late = store.createItem({ title: 'Send report', parentId: o.id, kind: 'task', end: '2026-11-28' });
     const soon = store.createItem({ title: 'Book room', parentId: o.id, kind: 'task', end: '2026-12-05', notes: 'big room' });
     const none = store.createItem({ title: 'alpha idea', parentId: o.id, kind: 'task' });
-    const habit = store.createItem({ title: 'No snacks', parentId: find('Health').id, kind: 'task' });
-    store.setOngoing(habit.id, true);
-    store.rate(habit.id, 2);
-    return { store, find, job, o, late, soon, none, habit: store.items.get(habit.id)! };
+    const steady = store.createItem({ title: 'Eat well', parentId: find('Health').id, kind: 'initiative' });
+    store.setOngoing(steady.id, true);
+    store.rate(steady.id, 2);
+    return { store, find, job, o, late, soon, none, steady: store.items.get(steady.id)! };
   }
   const f = (patch: Partial<ItemFilter>): ItemFilter => ({ ...EMPTY_FILTER, ...patch });
 
@@ -624,14 +624,14 @@ describe('filter and sort', () => {
   });
 
   it('combines type, status, dates and rating', () => {
-    const { store, late, soon, none, habit } = data();
+    const { store, late, soon, none, steady } = data();
     const all = [...store.ix.byId.values()];
     const names = (x: ItemFilter) => all.filter((i) => matches(i, x, now)).map((i) => i.title).sort();
     expect(names(f({ dates: 'overdue' }))).toEqual([late.title]);
     expect(names(f({ dates: 'week' }))).toEqual([soon.title]);
     expect(names(f({ kinds: ['task'], dates: 'none' }))).toEqual([none.title]);
-    expect(names(f({ states: ['ongoing'] }))).toEqual([habit.title]);
-    expect(names(f({ ratings: [1, 2] }))).toEqual([habit.title]);
+    expect(names(f({ states: ['ongoing'] }))).toEqual([steady.title]);
+    expect(names(f({ ratings: [1, 2] }))).toEqual([steady.title]);
     expect(names(f({ withNotes: true }))).toEqual([soon.title]);
   });
 
@@ -688,20 +688,18 @@ describe('three kinds of task', () => {
     const chore = d.store.createItem({ title: 'Fix the tap', parentId: null, kind: 'task', chore: true });
     const loose = d.store.createItem({ title: 'Look into a course', parentId: null, kind: 'task' });
     const habit = d.store.createItem({ title: 'Stretch', parentId: null, kind: 'task', repeat: 'daily', planned: '2026-12-02' });
-    const standard = d.store.createItem({ title: 'No phone at dinner', parentId: find('Health').id, kind: 'task', ongoing: true, status: 'active' });
-    return { ...d, find, goal, chore, loose, habit, standard };
+    return { ...d, find, goal, chore, loose, habit };
   }
 
   it('keeps habits out of To do, and chores and habits out of the pyramid', () => {
-    const { store, goal, chore, loose, habit, standard } = setup();
+    const { store, goal, chore, loose, habit } = setup();
     const todo = todoTasks(store.ix, null).map((t) => t.id);
     expect(todo).toEqual(expect.arrayContaining([goal.id, chore.id, loose.id]));
     expect(todo).not.toContain(habit.id);
-    expect(todo).not.toContain(standard.id);
     // Only the goal is a root of the pyramid; the loose task, the chore and the habit are not in it.
     expect(roots(store.ix).map((i) => i.kind)).toEqual(['goal']);
-    expect(habitItems(store.ix, null).map((h) => h.id).sort()).toEqual([habit.id, standard.id].sort());
-    expect(isChore(chore) && !isHabit(chore) && isHabit(habit) && isHabit(standard)).toBe(true);
+    expect(habitItems(store.ix, null).map((h) => h.id)).toEqual([habit.id]);
+    expect(isChore(chore) && !isHabit(chore) && isHabit(habit)).toBe(true);
   });
 
   it('keeps chores out of the pyramid', () => {
@@ -754,15 +752,41 @@ describe('three kinds of task', () => {
   });
 });
 
-describe('chores and ongoing', () => {
-  it('turns a chore made ongoing into a standard, so it stays in Habits', () => {
+describe('habits always repeat', () => {
+  it('never makes a task ongoing; that stays for objectives and initiatives', () => {
     const { store } = device();
-    const c = store.createItem({ title: 'Keep the garage tidy', parentId: null, kind: 'task', chore: true });
-    store.setOngoing(c.id, true);
-    const after = store.items.get(c.id)!;
-    expect(after.chore).toBe(false);
+    const t = store.createItem({ title: 'Keep the garage tidy', parentId: null, kind: 'task', chore: true });
+    store.setOngoing(t.id, true);
+    expect(store.items.get(t.id)!.ongoing).toBeFalsy();
+    const i = store.createItem({ title: 'Answer within a day', parentId: null, kind: 'initiative' });
+    store.setOngoing(i.id, true);
+    expect(store.items.get(i.id)!.ongoing).toBe(true);
+  });
+
+  it('turns an ongoing item made a task into a daily habit, due today', () => {
+    const { store } = device(Date.parse('2026-12-02T12:00:00'));
+    const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
+    const i = store.createItem({ title: 'Walk every day', parentId: top.id, kind: 'initiative' });
+    store.setOngoing(i.id, true);
+    store.rate(i.id, 3);
+    expect(store.setKind(i.id, 'task')).toBe(true);
+    const after = store.items.get(i.id)!;
+    expect([after.ongoing, after.rating, after.repeat, after.planned, after.status]).toEqual([false, null, 'daily', '2026-12-02', 'todo']);
     expect(isHabit(after)).toBe(true);
-    expect(habitItems(store.ix, null).map((h) => h.id)).toContain(c.id);
+  });
+
+  it('moves a rated standard from an older version over to a daily habit, keeping its ratings in the log', () => {
+    const { store } = device(Date.parse('2026-12-02T12:00:00'));
+    const at = '2026-11-30T10:00:00.000Z';
+    const old = { ...store.createItem({ title: 'Habit-to-be', parentId: null, kind: 'task' }), ongoing: true, status: 'active' as const, rating: 4, ratedAt: at };
+    const paused = { ...store.createItem({ title: 'Paused standard', parentId: null, kind: 'task' }), ongoing: true, status: 'dropped' as const };
+    store.applyRemote({ items: [{ ...old, updatedAt: '2099-01-01T00:00:00.000Z' }, { ...paused, updatedAt: '2099-01-01T00:00:00.000Z' }], logs: [{ id: 'r1', itemId: old.id, kind: 'rating', text: '4', at, updatedAt: at, deleted: false }] });
+    const a = store.items.get(old.id)!;
+    expect([a.ongoing, a.repeat, a.planned, a.status, a.rating]).toEqual([false, 'daily', '2026-12-02', 'todo', null]);
+    expect(store.items.get(paused.id)!.status).toBe('dropped');
+    expect(store.logs.has('r1')).toBe(true);
+    expect(habitItems(store.ix, null).map((h) => h.id)).toEqual([old.id]);
+    expect(habitItems(store.ix, null, true).map((h) => h.id)).toEqual([old.id, paused.id]);
   });
 });
 

@@ -92,7 +92,24 @@ export class Store {
     this.dirtyNotes = new Set(dirty.notes ?? []);
     this.ready = true;
     this.publish();
+    this.migrate();
+  }
+
+  /** Brings data from older versions up to date. Safe to run any number of times. */
+  migrate() {
     this.migrateLevels();
+    this.migrateStandards();
+  }
+
+  /**
+   * Habits used to come in two sorts: repeating ones, ticked off, and ongoing "standards", rated
+   * now and then. Now every habit is ticked off, so a standard becomes a daily habit.
+   */
+  migrateStandards() {
+    const standards = [...this.items.values()].filter((i) => !i.deleted && i.kind === 'task' && i.ongoing);
+    if (!standards.length) return;
+    const now = dayOf(this.clock().toISOString());
+    this.commit({ items: standards.map((i) => this.touch(i, asHabit(i, now))) });
   }
 
   /**
@@ -191,21 +208,22 @@ export class Store {
   setKind(id: string, kind: Kind): boolean {
     const cur = this.ix.byId.get(id);
     if (!cur || cur.kind === kind || kindBlocked(this.ix, cur, kind)) return false;
-    this.commit({ items: [this.touch(cur, { kind })] });
+    // A task never runs on unrated: an ongoing item made a task becomes a daily habit.
+    const patch: Partial<Item> = kind === 'task' && cur.ongoing ? { kind, ...asHabit(cur, dayOf(this.clock().toISOString())) } : { kind };
+    this.commit({ items: [this.touch(cur, patch)] });
     return true;
   }
 
-  /** Switches an item between having dates and running on without an end. */
+  /**
+   * Switches an objective or initiative between having dates and running on without an end.
+   * Tasks are never ongoing: what runs on at task level is a habit, which repeats.
+   */
   setOngoing(id: string, ongoing: boolean) {
     const cur = this.items.get(id);
-    if (!cur || !!cur.ongoing === ongoing) return;
+    if (!cur || cur.kind === 'task' || !!cur.ongoing === ongoing) return;
     // An ongoing item has no status of its own; it is stored as running so nothing treats it as
     // finished, dropped or blocked. Switching back starts it as not started.
-    // An ongoing task is a standard, which is a habit; a chore made ongoing becomes one too,
-    // so it never drops out of both To do and Habits.
-    const patch: Partial<Item> = ongoing
-      ? { ongoing, repeat: null, status: 'active', completedAt: null, chore: false }
-      : { ongoing, status: 'todo' };
+    const patch: Partial<Item> = ongoing ? { ongoing, status: 'active', completedAt: null } : { ongoing, status: 'todo' };
     this.commit({ items: [this.touch(cur, patch)] });
   }
 
@@ -306,7 +324,7 @@ export class Store {
     if (!root?.deleted) return 0;
     const back = this.deletedWith(root);
     this.commit({ items: back.map((d) => this.touch(d, { deleted: false })) });
-    this.migrateLevels();
+    this.migrate();
     return back.length;
   }
 
@@ -327,15 +345,14 @@ export class Store {
 
   /**
    * Makes a task a chore (outside the pyramid, it just needs doing) or takes the mark off. A
-   * chore leaves the pyramid and stops being an ongoing standard.
+   * chore leaves the pyramid.
    */
   setChore(id: string, chore: boolean) {
     const cur = this.items.get(id);
     if (!cur || cur.kind !== 'task' || !!cur.chore === chore) return;
     const patch: Partial<Item> = chore
-      ? { chore, parentId: null, sort: nextSort(this.ix, null), ongoing: false, rating: null, ratedAt: null }
+      ? { chore, parentId: null, sort: nextSort(this.ix, null) }
       : { chore };
-    if (chore && cur.ongoing) patch.status = 'todo';
     this.commit({ items: [this.touch(cur, patch)] });
   }
 
@@ -512,7 +529,7 @@ export class Store {
     const logs = (backup.logs ?? []).filter((r) => newer(r, this.logs.get(r.id)));
     const notes = (backup.notes ?? []).filter((r) => newer(r, this.notes.get(r.id)));
     this.commit({ items, logs, notes });
-    this.migrateLevels();
+    this.migrate();
     return items.length + logs.length + notes.length;
   }
 
@@ -531,7 +548,7 @@ export class Store {
       },
       true,
     );
-    this.migrateLevels();
+    this.migrate();
   }
 
   private settle<T extends Synced>(remote: T, local: T | undefined, dirty: Set<string>) {
@@ -670,6 +687,20 @@ export function kindBlocked(ix: Index, item: Item, kind: Kind): string | null {
 
 function newer<T extends { updatedAt: string }>(incoming: T, existing: T | undefined) {
   return !existing || incoming.updatedAt > existing.updatedAt;
+}
+
+/** What turns a task into a habit: it repeats (daily unless it already had a rule), is due from today and is never ongoing. */
+function asHabit(cur: Item, today: Day): Partial<Item> {
+  return {
+    ongoing: false,
+    rating: null,
+    ratedAt: null,
+    chore: false,
+    repeat: cur.repeat ?? 'daily',
+    planned: cur.planned ?? today,
+    status: cur.status === 'dropped' ? 'dropped' : 'todo',
+    completedAt: null,
+  };
 }
 
 /** The note that marks the move to one goal without areas. A fixed id, so every device writes the same one. */

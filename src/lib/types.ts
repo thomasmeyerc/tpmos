@@ -20,7 +20,7 @@ export interface Item {
   repeat: Repeat | null;
   /** Shown as a focus shortcut. */
   pinned: boolean;
-  /** Runs without an end (a habit, a standard to keep), so it is rated rather than ticked off. */
+  /** An objective or initiative that runs without an end, so it is rated rather than finished. Never a task. */
   ongoing?: boolean;
   /** How an ongoing item is going, 1 (struggling) to 5 (excellent). */
   rating?: number | null;

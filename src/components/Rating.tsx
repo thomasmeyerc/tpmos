@@ -55,10 +55,10 @@ export function RatingBadge({ item }: { item: Item }) {
  * Choose how it is going on a five-step scale from struggling to excellent. Tapping the current
  * step again keeps it, so a quick check-in that nothing changed is one tap.
  */
-export function RatingPicker({ item, compact = false }: { item: Item; compact?: boolean }) {
+export function RatingPicker({ item }: { item: Item }) {
   return (
     <div
-      className={`ratepick${compact ? ' ratepick-compact' : ''}`}
+      className="ratepick"
       role="radiogroup"
       aria-label={`How is “${item.title}” going?`}
       onClick={(e) => e.stopPropagation()}
@@ -74,7 +74,7 @@ export function RatingPicker({ item, compact = false }: { item: Item; compact?: 
           className={`ratepick-step rate-${r}${item.rating === r ? ' is-on' : ''}`}
           onClick={() => store.rate(item.id, r)}
         >
-          {!compact && <span>{RATING_LABEL[r]}</span>}
+          <span>{RATING_LABEL[r]}</span>
         </button>
       ))}
     </div>

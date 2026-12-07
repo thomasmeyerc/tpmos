@@ -30,7 +30,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'habit',
     title: 'Every day: Habits',
-    text: 'Tick off today\'s habits with the round check and keep your streaks going. The ring at the top fills as you go, and the row below it shows the last seven days. Each habit has its own seven days: tap an earlier day to record one you forgot. History shows the last months as a calendar, darker the more you kept. Habits that are not due yet wait under Coming up, and standards are rated instead of ticked.',
+    text: 'Tick off today\'s habits with the round check and keep your streaks going. The ring at the top fills as you go, and the row below it shows the last seven days. Each habit has its own seven days: tap an earlier day to record one you forgot. History shows the last months as a calendar, darker the more you kept. Habits that are not due yet wait under Coming up, and paused ones under Paused until you resume them.',
   },
   {
     icon: 'stats',
@@ -80,7 +80,7 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
   {
     icon: 'habit',
     title: 'Habits',
-    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. A standard, like “No phone at dinner”, never finishes and is rated instead. Habits can sit in the pyramid (a long run under Run a half marathon) or on their own, and they live in Habits, not in To do.',
+    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. Something you keep up, like “No phone at dinner”, is a daily habit too. Habits can sit in the pyramid (a long run under Run a half marathon) or on their own, and they live in Habits, not in To do.',
     example: 'Stretch every morning, long run every week',
   },
 ];
@@ -222,12 +222,12 @@ export function About() {
 
       <section className="section">
         <h2 className="about-h">
-          <Icon name="ongoing" size={22} /> Ongoing items and standards
+          <Icon name="ongoing" size={22} /> Ongoing objectives and initiatives
         </h2>
         <p>
-          For things that never finish, like “Don’t snack on weekdays”. Make an item ongoing in its details: it then
-          has no end and no status. You rate how it is going instead. An ongoing task is a standard and is listed in
-          Habits; an ongoing objective or initiative stays in the pyramid.
+          For things that never finish, like “Answer customers within one working day”. Make an objective or initiative
+          ongoing in its details: it then has no end and no status. You rate how it is going instead. At task level,
+          what keeps going is a habit.
         </p>
         <div className="ratescale" aria-hidden="true">
           {RATINGS.map((r) => (

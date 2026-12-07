@@ -16,7 +16,7 @@ import {
 } from '../lib/dates';
 import { logsFor } from '../lib/store';
 import { childrenOf, defaultChildKind, isHabit, pathOf, progress } from '../lib/tree';
-import { habitStats, periodWord } from '../lib/habits';
+import { FREQ_LABEL, habitStats, periodWord } from '../lib/habits';
 import { DayBubbles, HabitGrid } from './HabitBits';
 import {
   KIND_LABEL,
@@ -164,32 +164,50 @@ function QuickDates({ item }: { item: Item }) {
   );
 }
 
-/** How a repeating habit is going: streaks, the share kept and the last two weeks. */
+/** How often a habit repeats, then its streaks, its last days and its history. */
 function HabitPanel({ item }: { item: Item }) {
   const { logs } = useData();
   const { weekStartsOn } = useSettings();
   const now = today();
   const s = habitStats(item, logs.values(), now);
   return (
-    <div className="group habit-panel">
-      <div className="group-label">How it is going</div>
-      <div className="habit-panel-nums">
-        <div>
-          <strong>{s.current}</strong>
-          <span>{periodWord(s.repeat, s.current)} in a row</span>
-        </div>
-        <div>
-          <strong>{s.best}</strong>
-          <span>best streak</span>
-        </div>
-        <div>
-          <strong>{s.rate === null ? 'New' : `${Math.round(s.rate * 100)}%`}</strong>
-          <span>kept, last 30 days</span>
+    <>
+      <div className="group">
+        <div className="group-label">How often</div>
+        <div className="seg seg-small" role="radiogroup" aria-label="How often">
+          {(Object.keys(FREQ_LABEL) as Repeat[]).map((r) => (
+            <button
+              type="button"
+              key={r}
+              role="radio"
+              aria-checked={item.repeat === r}
+              className={`seg-btn${item.repeat === r ? ' is-on' : ''}`}
+              onClick={() => store.updateItem(item.id, { repeat: r })}
+            >
+              {FREQ_LABEL[r]}
+            </button>
+          ))}
         </div>
       </div>
-      <DayBubbles item={item} logs={logs.values()} now={now} />
-      <HabitGrid item={item} logs={logs.values()} now={now} startsOn={weekStartsOn} maxWeeks={20} />
-    </div>
+      <div className="group habit-panel">
+        <div className="habit-panel-nums">
+          <div>
+            <strong>{s.current}</strong>
+            <span>{periodWord(s.repeat, s.current)} in a row</span>
+          </div>
+          <div>
+            <strong>{s.best}</strong>
+            <span>best streak</span>
+          </div>
+          <div>
+            <strong>{s.rate === null ? 'New' : `${Math.round(s.rate * 100)}%`}</strong>
+            <span>kept, last 30 days</span>
+          </div>
+        </div>
+        <DayBubbles item={item} logs={logs.values()} now={now} />
+        <HabitGrid item={item} logs={logs.values()} now={now} startsOn={weekStartsOn} maxWeeks={20} />
+      </div>
+    </>
   );
 }
 
@@ -205,8 +223,10 @@ export function Detail({ item }: { item: Item }) {
   const path = pathOf(ix, item.id);
   const kids = childrenOf(ix, item.id);
   const isTask = item.kind === 'task';
+  const habit = isHabit(item);
   const now = today();
-  const entries = logsFor(logs, item.id);
+  // A habit's ticks already show in its days and history, so its log keeps only what was written.
+  const entries = logsFor(logs, item.id).filter((l) => !habit || l.kind !== 'done');
   const patch = (p: Partial<Item>) => store.updateItem(item.id, p);
   const below = kids.length ? ` and the ${kids.length === 1 ? 'item' : 'items'} below it` : '';
 
@@ -288,7 +308,6 @@ export function Detail({ item }: { item: Item }) {
                 className={`seg-btn${!item.chore && !isHabit(item) ? ' is-on' : ''}`}
                 onClick={() => {
                   store.setChore(item.id, false);
-                  if (item.ongoing) store.setOngoing(item.id, false);
                   if (item.repeat) patch({ repeat: null });
                   if (!item.parentId) setMoving(true);
                 }}
@@ -311,7 +330,7 @@ export function Detail({ item }: { item: Item }) {
                 className={`seg-btn${isHabit(item) ? ' is-on' : ''}`}
                 onClick={() => {
                   store.setChore(item.id, false);
-                  if (!item.repeat && !item.ongoing) patch({ repeat: 'daily', planned: item.planned ?? now });
+                  if (!item.repeat) patch({ repeat: 'daily', planned: item.planned ?? now });
                 }}
               >
                 <Icon name="habit" size={15} /> Habit
@@ -320,10 +339,10 @@ export function Detail({ item }: { item: Item }) {
           </div>
         )}
 
-        {isTask && item.repeat && !item.chore && !item.ongoing && <HabitPanel item={item} />}
+        {habit && <HabitPanel item={item} />}
 
-        {/* An ongoing item has no status: it is never started or done, only rated. */}
-        {!item.ongoing && (
+        {/* An ongoing item has no status: it is never started or done, only rated. A habit is ticked off by the day instead. */}
+        {!item.ongoing && !habit && (
           <div className="seg" role="radiogroup" aria-label="Status">
             {STATUSES.map((s) => (
               <button
@@ -349,6 +368,7 @@ export function Detail({ item }: { item: Item }) {
           </div>
         )}
 
+        {!isTask && (
         <div className="group">
           <div className="group-label">Timing</div>
           <div className="seg seg-small" role="radiogroup" aria-label="Timing">
@@ -371,14 +391,12 @@ export function Detail({ item }: { item: Item }) {
               <Icon name="ongoing" size={15} /> Ongoing
             </button>
           </div>
-          {item.ongoing && (
-            <p className="hint">No end and no status. Rate how it is going instead.</p>
-          )}
         </div>
+        )}
 
         {item.ongoing && <RatingPanel item={item} logs={logs.values()} />}
 
-        {isTask && !item.ongoing && (
+        {isTask && !habit && (
           <div className="group">
             <div className="group-label">Work on it</div>
             <div className="quickdates">
@@ -409,9 +427,9 @@ export function Detail({ item }: { item: Item }) {
           </div>
         )}
 
-        {!item.ongoing && !isHabit(item) && <QuickDates item={item} />}
+        {!item.ongoing && !habit && <QuickDates item={item} />}
 
-        {item.ongoing ? (
+        {habit ? null : item.ongoing ? (
           <div className="group dates">
             <DateField label="Since" value={item.start} onChange={(d) => patch({ start: d })} />
           </div>
@@ -419,7 +437,7 @@ export function Detail({ item }: { item: Item }) {
           <div className="group dates">
             <DateField label="Start" value={item.start} onChange={(d) => patch({ start: d })} />
             <DateField label={isTask ? 'Due' : 'End'} value={item.end} onChange={(d) => patch({ end: d })} />
-            {isTask && (
+            {item.chore && (
               <label className="datefield">
                 <span>Repeat</span>
                 <select value={item.repeat ?? ''} onChange={(e) => patch({ repeat: (e.target.value || null) as Repeat | null })}>
@@ -446,7 +464,7 @@ export function Detail({ item }: { item: Item }) {
             id="notes"
             className="notes"
             value={notes.draft}
-            placeholder="Context, links, the definition of done"
+            placeholder={habit ? 'Why it matters, how to make it easy' : 'Context, links, the definition of done'}
             onChange={(e) => notes.change(e.target.value)}
             onBlur={notes.flush}
           />
@@ -518,6 +536,23 @@ export function Detail({ item }: { item: Item }) {
             <Icon name="down" size={16} />
           </button>
           <span className="spacer" />
+          {habit &&
+            (item.status === 'dropped' ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  store.setStatus(item.id, 'todo');
+                  patch({ planned: now });
+                }}
+              >
+                <Icon name="habit" size={16} /> Resume
+              </button>
+            ) : (
+              <button type="button" className="btn" onClick={() => store.setStatus(item.id, 'dropped')}>
+                Pause
+              </button>
+            ))}
           {confirmDelete ? (
             <>
               <button type="button" className="btn" onClick={() => setConfirmDelete(false)}>
