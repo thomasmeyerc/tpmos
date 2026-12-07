@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, KindIcon } from '../components/bits';
-import { formatTime, relativeDate, toDay } from '../lib/dates';
+import { dayOf, formatTime, relativeDate, toDay } from '../lib/dates';
 import {
   DEFAULT_LEVEL_NAMES,
   MENU_VIEWS,
@@ -106,6 +106,59 @@ function SyncPanel() {
           Sign out
         </button>
       </div>
+    </div>
+  );
+}
+
+function deletedWhen(iso: string): string {
+  const d = relativeDate(dayOf(iso));
+  const day = d === 'Today' || d === 'Yesterday' ? d.toLowerCase() : `on ${d}`;
+  return `${day} at ${formatTime(new Date(iso))}`;
+}
+
+/** Everything deleted, newest first, each with a button to bring it back with what was below it. */
+function DeletedPanel() {
+  useData(); // Re-render when items change.
+  const [all, setAll] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const groups = store.deletedGroups();
+  const shown = all ? groups : groups.slice(0, 10);
+  return (
+    <div className="form">
+      <p>Deleting never wipes anything. Restore brings an item back where it was, with everything that was deleted along with it.</p>
+      {groups.length === 0 ? (
+        <p className="hint">Nothing has been deleted.</p>
+      ) : (
+        <ul className="deleted-list">
+          {shown.map(({ item, count }) => (
+            <li key={item.id}>
+              <KindIcon kind={item.kind} />
+              <span className="deleted-name">
+                <strong>{item.title || 'Untitled'}</strong>
+                <span className="hint">
+                  {count > 0 ? `and ${count} ${count === 1 ? 'item' : 'items'} below it · ` : ''}deleted {deletedWhen(item.updatedAt)}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => {
+                  const n = store.restoreItem(item.id);
+                  setMessage(`Restored “${item.title || 'Untitled'}”${n > 1 ? ` and ${n - 1} ${n - 1 === 1 ? 'item' : 'items'} below it` : ''}.`);
+                }}
+              >
+                Restore
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {groups.length > shown.length && (
+        <button type="button" className="link" onClick={() => setAll(true)}>
+          Show all {groups.length}
+        </button>
+      )}
+      {message && <p role="status">{message}</p>}
     </div>
   );
 }
@@ -541,6 +594,12 @@ export function Settings() {
         </Row>
       </Group>
 
+      <section className="section">
+        <h2 className="section-title">Recently deleted</h2>
+        <div className="sheet pad">
+          <DeletedPanel />
+        </div>
+      </section>
       <section className="section">
         <h2 className="section-title">Backup</h2>
         <div className="sheet pad">

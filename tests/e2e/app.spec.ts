@@ -287,6 +287,27 @@ test.describe('How it works', () => {
   });
 });
 
+test.describe('Recently deleted', () => {
+  test('deleting the whole pyramid can be undone from Settings', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.locator('.tree .trow-title', { hasText: 'Happy life' }).first().click();
+    await page.locator('.detail').getByRole('button', { name: 'Delete' }).click();
+    await page.locator('.detail').getByRole('button', { name: /^Delete this/ }).click();
+    await expect(page.locator('.tree .trow-title', { hasText: 'Health' })).toHaveCount(0);
+
+    await goTo(page, 'Settings');
+    const row = page.locator('.deleted-list li', { hasText: 'Happy life' });
+    await expect(row).toContainText(/and \d+ items below it/);
+    await row.getByRole('button', { name: 'Restore' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Restored' })).toBeVisible();
+
+    await goTo(page, 'Pyramid');
+    await expect(page.locator('.tree .trow-title', { hasText: 'Health' }).first()).toBeVisible();
+    await expect(page.locator('.tree .trow-title', { hasText: 'Current job' }).first()).toBeVisible();
+  });
+});
+
 test.describe('where you are', () => {
   test('the path says Everything only at the top', async ({ page }) => {
     await openWithSample(page);
