@@ -523,13 +523,9 @@ export function Notes() {
               {shown.length === 0 && <p className="hint pad">No note contains “{query}”.</p>}
             </div>
           </div>
-          {open ? (
+          {open && (
             <div className="sheet notes-editor">
               <NoteEditor key={open.id} note={open} />
-            </div>
-          ) : (
-            <div className="notes-pick">
-              <p className="hint">Choose a note, or start a new one.</p>
             </div>
           )}
         </div>
