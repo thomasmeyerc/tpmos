@@ -272,7 +272,8 @@ test.describe('How it works', () => {
     );
     await goTo(page, 'How it works');
     const bars = page.locator('.pyrfig-bars li');
-    await expect(bars).toHaveText(['Goal', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
+    // The top is the one life goal by name, so the word Goal appears only once.
+    await expect(bars).toHaveText(['Happy life', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
     for (const bar of await bars.all()) {
       const kind = bar.locator('.kind');
       const name = (await kind.getAttribute('aria-label'))!;
