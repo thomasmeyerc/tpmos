@@ -4984,14 +4984,16 @@ kbd {
   display: none;
 }
 
+/* Columns share the width, so the grid fills the card on a phone; on a wide screen cells stop at 26px. */
 .hgrid {
   display: grid;
-  grid-template-columns: 16px;
-  grid-auto-columns: 13px;
+  grid-template-columns: 16px repeat(var(--weeks), minmax(12px, 1fr));
   grid-template-rows: 16px;
-  grid-auto-rows: 13px;
-  gap: 3px;
-  width: max-content;
+  grid-auto-rows: auto;
+  gap: 4px;
+  width: 100%;
+  min-width: max-content;
+  max-width: calc(16px + var(--weeks) * 30px);
   margin: 0 auto;
 }
 
@@ -5011,16 +5013,17 @@ kbd {
 
 .hgrid-wd {
   grid-column: 1;
+  align-self: center;
   font-size: calc(10px * var(--ts));
-  line-height: 13px;
+  line-height: 1;
   color: var(--ink-3);
 }
 
 .hcell {
   display: block;
-  width: 13px;
-  height: 13px;
-  border-radius: 3px;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 22%;
   background: var(--sunken);
 }
 
@@ -5066,6 +5069,11 @@ kbd {
 
 .hgrid-legend span {
   margin: 0 4px;
+}
+
+.hgrid-legend .hcell {
+  flex: none;
+  width: 12px;
 }
 
 .habit-panel .hdays {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { addDays, dayOf, diffDays, fromDay, shortDate, weekdayShort } from '../lib/dates';
 import { dayScores, doneDays, habitDays, periodWord, recentDays, type HabitStats } from '../lib/habits';
 import type { Day, Item, LogEntry } from '../lib/types';
@@ -135,11 +135,13 @@ function Grid({ cells, startsOn, now, label }: { cells: Cell[]; startsOn: 0 | 1;
   const names = Array.from({ length: 7 }, (_, i) => weekdayShort(addDays(cells[0].day, i)));
   return (
     <div className="hgrid-box" ref={box} data-scroll-x>
-      <div className="hgrid" role="img" aria-label={label}>
+      <div className="hgrid" role="img" aria-label={label} style={{ '--weeks': weeks.length } as CSSProperties}>
         <span className="hgrid-corner" />
         {weeks.map((w, i) => {
           const firstOfMonth = w.find((c) => c.day.endsWith('-01'));
-          const show = i === 0 ? w[0].day : firstOfMonth?.day;
+          // The first column names its month only when the next one does not start a new month, so labels never collide.
+          const nextStartsMonth = weeks[1]?.some((c) => c.day.endsWith('-01'));
+          const show = i === 0 ? (nextStartsMonth ? undefined : w[0].day) : firstOfMonth?.day;
           return (
             <span key={`m${i}`} className="hgrid-month" style={{ gridColumn: i + 2 }}>
               {show ? MONTHS[fromDay(show).getMonth()] : ''}
