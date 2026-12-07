@@ -112,7 +112,7 @@ describe('pyramid', () => {
     expect(store.ix.byId.get(loose.id)!.parentId).toBeNull();
   });
 
-  it('shows the line of sight from the top goal to a task', () => {
+  it('finds the path from the top goal to a task', () => {
     const { store, t1 } = build();
     expect(pathOf(store.ix, t1.id).map((p) => p.title)).toEqual([
       'Happy life', 'Wealth', 'Current job', 'Cut reporting time', 'Automate reports', 'Check October report',
