@@ -15,7 +15,7 @@ import {
   weekStart,
 } from '../lib/dates';
 import { logsFor } from '../lib/store';
-import { childrenOf, defaultChildKind, isHabit, pathOf, progress } from '../lib/tree';
+import { childrenOf, defaultChildKind, isHabit, progress } from '../lib/tree';
 import { FREQ_LABEL, habitStats, periodWord } from '../lib/habits';
 import { DayBubbles, HabitGrid } from './HabitBits';
 import {
@@ -220,7 +220,6 @@ export function Detail({ item }: { item: Item }) {
   const title = useDraft(item.id, item.title, (v) => store.updateItem(item.id, { title: v.trim() || 'Untitled' }));
   const notes = useDraft(item.id, item.notes, (v) => store.updateItem(item.id, { notes: v }));
 
-  const path = pathOf(ix, item.id);
   const kids = childrenOf(ix, item.id);
   const isTask = item.kind === 'task';
   const habit = isHabit(item);
@@ -254,23 +253,6 @@ export function Detail({ item }: { item: Item }) {
       </header>
 
       <div className="detail-body">
-        {path.length > 1 && (
-          <nav className="sight" aria-label="Line of sight to the top goal">
-            {path.slice(0, -1).map((p, i) => (
-              <button
-                type="button"
-                key={p.id}
-                className="sight-step"
-                style={{ width: `${46 + (i / Math.max(path.length - 1, 1)) * 54}%` }}
-                onClick={() => openItem(p.id)}
-                title={`Open ${p.title}`}
-              >
-                {p.title}
-              </button>
-            ))}
-          </nav>
-        )}
-
         <textarea
           className="detail-title"
           rows={1}
