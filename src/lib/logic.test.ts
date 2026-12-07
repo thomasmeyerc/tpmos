@@ -817,3 +817,15 @@ describe('recently deleted', () => {
     expect(b.store.ix.byId.get(top.id)?.title).toBe('Happy life');
   });
 });
+
+describe('outline without the top goal', () => {
+  it('starts at the areas, and a finished top goal still hides its branch', () => {
+    const { store } = device();
+    const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
+    store.createItem({ title: 'Health', parentId: top.id, kind: 'area' });
+    const open = (i: Item) => i.status !== 'done';
+    expect(visibleRows(store.ix, null, () => true, open, null, true).map((r) => [r.item.title, r.depth])).toEqual([['Health', 0]]);
+    store.setStatus(top.id, 'done');
+    expect(visibleRows(store.ix, null, () => true, open, null, true)).toEqual([]);
+  });
+});

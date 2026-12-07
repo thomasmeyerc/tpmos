@@ -4,7 +4,7 @@ import { AddMenu, KindMenu } from '../components/Menus';
 import { NewItemDialog } from '../components/NewItemDialog';
 import { RatingBadge } from '../components/Rating';
 import { dateRange } from '../lib/dates';
-import { isOpen, pathOf, progress, topSkipped, visibleRows } from '../lib/tree';
+import { isOpen, pathOf, progress, roots, topSkipped, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
 import { Graph } from './Graph';
@@ -41,18 +41,13 @@ export function Pyramid() {
   const order = useMemo(() => comparator(ix, f.sort, f.desc), [ix, f.sort, f.desc]);
   // Moving by drag only makes sense in the pyramid's own order, with everything visible.
   const canDrag = !filtering && f.sort === 'manual';
+  const keep = (i: Item) =>
+    (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i) || i.id === scopeId);
+  // The top goal the outline leaves out, when it is shown at all (it still is in the map).
+  const skippedTop = lift ? (scopeId ? ix.byId.get(scopeId) : roots(ix)[0]) : undefined;
+  const topShown = !!skippedTop && keep(skippedTop);
   const rows = useMemo(
-    () =>
-      visibleRows(
-        ix,
-        scopeId,
-        tf ? () => true : isExpanded,
-        (i) =>
-          (!tf || tf.keep.has(i.id)) &&
-          (showClosed || f.states.length > 0 || isOpen(i) || i.id === scopeId),
-        order,
-        true,
-      ),
+    () => visibleRows(ix, scopeId, tf ? () => true : isExpanded, keep, order, true),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ix, scopeId, expanded, showClosed, settings.openDepth, tf, order],
   );
@@ -119,13 +114,17 @@ export function Pyramid() {
         sorts={['manual', 'title', 'end', 'start', 'status', 'kind', 'progress', 'rating', 'created', 'updated']}
       />
 
-      {graph && rows.length > 0 ? (
+      {graph && (rows.length > 0 || topShown) ? (
         <Graph showFinished={showClosed} highlight={tf} />
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">
           <button type="button" className="link" onClick={() => clearFilter('pyramid')}>
             Clear the filter
           </button>
+        </Empty>
+      ) : rows.length === 0 && topShown ? (
+        <Empty title={`Nothing under ${skippedTop!.title || 'your top goal'} yet`}>
+          Use “New item” to add an area, like Health or Wealth, and build downwards from it.
         </Empty>
       ) : rows.length === 0 ? (
         <Empty title="The pyramid is empty">Use “New item” to add a top goal and build downwards from it.</Empty>

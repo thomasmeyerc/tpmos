@@ -325,7 +325,10 @@ export function visibleRows(
       if (kids.length && expanded(item.id, depth + shift)) walk(kids, depth + 1);
     }
   };
-  walk(skip ? childrenOf(ix, top[0].id) : top, 0);
+  // The left-out top goal still decides what is shown below it, as its own row would.
+  if (skip) {
+    if (keep(top[0])) walk(childrenOf(ix, top[0].id), 0);
+  } else walk(top, 0);
   return rows;
 }
 

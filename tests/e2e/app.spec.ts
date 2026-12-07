@@ -404,6 +404,16 @@ test.describe('pyramid levels', () => {
     await expect(page.locator('.mblock', { hasText: 'Happy life' })).toBeVisible();
   });
 
+  test('with only a top goal, the map shows it and the outline says what to add', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.quickadd input').fill('Good life');
+    await page.locator('.quickadd input').press('Enter');
+    await goTo(page, 'Pyramid');
+    await expect(page.getByText('Nothing under Good life yet')).toBeVisible();
+    await page.getByRole('button', { name: 'Map' }).or(page.getByRole('radio', { name: 'Map' })).first().click();
+    await expect(page.locator('.mblock', { hasText: 'Good life' })).toBeVisible();
+  });
+
   test('the map is as tall as it needs, so the page scrolls to the deepest level', async ({ page }) => {
     await openMap(page);
     const box = await page.locator('.map').evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
