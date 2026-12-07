@@ -5,10 +5,12 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { initSettings } from './applySettings';
 import { initSync } from './lib/sync';
+import { watchReminderSettings } from './push';
 import { go, markUpdateReady, store, type View } from './state';
 import './styles.css';
 
 initSettings();
+watchReminderSettings();
 void store.init().then(() => initSync(store));
 
 // Ask the browser not to clear this app's data when the device runs low on space.

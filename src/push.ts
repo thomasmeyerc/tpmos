@@ -1,4 +1,4 @@
-import { getSettings, updateSettings } from './lib/settings';
+import { getSettings, subscribeSettings, updateSettings } from './lib/settings';
 import { removePushSubscription, savePushSubscription, syncConfigured } from './lib/sync';
 
 /**
@@ -105,4 +105,18 @@ export async function testReminder(): Promise<string | null> {
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
   }
+}
+
+/**
+ * Keeps the stored subscription in step with the settings the sender reads besides the times:
+ * the start of the week decides which day ends a weekly habit's week.
+ */
+export function watchReminderSettings() {
+  let week = getSettings().weekStartsOn;
+  return subscribeSettings(() => {
+    const s = getSettings();
+    if (s.weekStartsOn === week) return;
+    week = s.weekStartsOn;
+    if (s.reminders && pushSupport() === 'ok') void updateReminderTimes();
+  });
 }
