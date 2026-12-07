@@ -12,7 +12,7 @@ import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
 import { today } from '../lib/dates';
 import { useTreeDrag } from './treeDrag';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 /** How far each level of nesting is pushed in (px). */
 const INDENT = 16;

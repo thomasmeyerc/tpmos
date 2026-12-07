@@ -26,13 +26,14 @@ npm run e2e        # browser tests on a desktop and an iPhone-sized screen
 
 How the safety net works:
 
-- Unit tests (`src/lib/*.test.ts`) cover the rules: the pyramid, To do, chores and habits,
-  streaks, stats, sync conflicts, notes editing. They run on a fake clock, so they do not
+- Unit tests (`src/lib/*.test.ts`) cover the rules: the pyramid and its levels, To do, chores
+  and habits, streaks, the stacked layout, stats, sync conflicts, notes editing, restoring. They run on a fake clock, so they do not
   depend on today's date or the time zone.
 - Browser tests (`tests/e2e/`) load the sample data from `scripts/preview-seed.js` and open
   every screen on both screen sizes. They fail on any console error and on anything wider
   than the phone screen, and they walk the main flows: add and tick a chore, tick and undo a
-  habit, make an item from a note, the phone's More menu.
+  habit, record an earlier habit day, the stacked pyramid, make an item from a note, restore
+  something deleted, the phone's More menu.
 - GitHub Actions runs all of it on every pull request and on `main`
   (`.github/workflows/ci.yml`). A failing test report is uploaded to the run.
 - `scripts/publish.sh` runs the same checks and refuses to publish when one fails.
@@ -72,7 +73,8 @@ sync on both).
 ## Where things are
 
 - `src/lib/` data model, pyramid logic, device storage, sync engine (no UI code)
-- `src/views/` Pyramid, To do, Timeline, Review, Statistics, Inbox, Notes, Settings
+- `src/views/` Pyramid (Outline and Stacked), To do, Habits, Timeline, Statistics, Notes,
+  How it works, Settings
 - `src/components/` the detail panel and shared pieces
 - `supabase/schema.sql` the database tables, access rules and conflict rule
 - `scripts/make-icons.py` redraws the app icons

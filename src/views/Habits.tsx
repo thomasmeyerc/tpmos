@@ -7,7 +7,7 @@ import { relativeDate, today } from '../lib/dates';
 import { habitItems, needsCheckIn, type Index } from '../lib/tree';
 import type { Item, LogEntry, Repeat } from '../lib/types';
 import { openItem, store, useData, useSettings, useUi } from '../state';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 type Freq = Repeat | 'standard';
 const FREQS: Freq[] = ['daily', 'weekdays', 'weekly', 'monthly', 'standard'];

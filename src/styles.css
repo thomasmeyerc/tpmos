@@ -369,11 +369,6 @@ h2 {
   color: var(--ink-3);
 }
 
-.rail-hint {
-  margin: 6px 10px;
-  font-size: calc(12.5px * var(--ts));
-  color: var(--ink-3);
-}
 
 /* Shown next to Settings only while sync needs you. */
 .sync-problem {
@@ -455,39 +450,6 @@ h2 {
   gap: 12px;
 }
 
-.scopepath-unused {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-bottom: 10px;
-  font-size: calc(13px * var(--ts));
-  color: var(--ink-3);
-}
-
-.scopepath > span {
-  display: inline-flex;
-  align-items: center;
-}
-
-.scopepath span[aria-hidden] {
-  margin: 0 7px;
-}
-
-.scopepath button {
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-}
-
-.scopepath strong {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--now-tint);
-  color: var(--now-ink);
-  font-weight: 600;
-}
-
 .section {
   display: flex;
   flex-direction: column;
@@ -507,14 +469,6 @@ h2 {
   font-variant-numeric: tabular-nums;
   font-weight: 400;
   color: var(--ink-3);
-}
-
-.section-late .section-title {
-  color: var(--alert);
-}
-
-.section-now .section-title {
-  color: var(--ink);
 }
 
 .sheet {
@@ -1260,16 +1214,6 @@ body.is-dragging * {
   display: none;
 }
 
-.plain-select {
-  border: 0;
-  background: none;
-  font-size: calc(13.5px * var(--ts));
-  font-weight: 600;
-  color: var(--ink-2);
-  padding: 4px 2px;
-  border-radius: 6px;
-}
-
 .detail-body {
   display: flex;
   flex-direction: column;
@@ -1411,8 +1355,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .kids,
-.log,
-.plainlist {
+.log {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1477,11 +1420,6 @@ input[type='date']::-webkit-date-and-time-value {
 .log-entry p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.plainlist li {
-  padding: 4px 2px;
-  color: var(--ink-2);
 }
 
 .detail-actions {
@@ -1630,7 +1568,6 @@ input[type='date']::-webkit-date-and-time-value {
 .tl-row + .tl-row {
   border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
-
 
 .tl-bar {
   position: absolute;
@@ -1887,13 +1824,6 @@ input[type='date']::-webkit-date-and-time-value {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.reflect {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
 }
 
 .welcome {
@@ -2229,8 +2159,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 /* The level icon at the start of a row is the button that changes the type. */
-.kindbtn,
-.gnode-kind {
+.kindbtn {
   flex: none;
   display: grid;
   place-items: center;
@@ -2242,8 +2171,7 @@ input[type='date']::-webkit-date-and-time-value {
   height: 28px;
 }
 
-.kindbtn:hover,
-.gnode-kind:hover {
+.kindbtn:hover {
   background: var(--sunken);
 }
 
@@ -2861,26 +2789,6 @@ kbd {
   gap: 7px;
 }
 
-.legend-label {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.lg-band {
-  width: 18px;
-  height: 5px;
-  border-radius: 2px;
-  background: var(--band);
-}
-
-.lg-ongoing {
-  background: linear-gradient(90deg, var(--r1), var(--r3), var(--r5));
-}
-
-.lg-ratings {
-  display: none;
-}
-
 /* ---------- notes ---------- */
 
 .notes-grid {
@@ -2969,7 +2877,6 @@ kbd {
 .pad {
   padding: 12px 14px;
 }
-
 
 .notes-editor {
   overflow: visible;
@@ -3164,7 +3071,6 @@ kbd {
 .emoji-grid button:hover {
   background: var(--sunken);
 }
-
 
 @media (max-width: 760px) {
   .notes-grid {
@@ -3678,7 +3584,6 @@ kbd {
   white-space: nowrap;
 }
 
-
 .pyrfig-side {
   display: flex;
   flex-direction: column;
@@ -3866,7 +3771,6 @@ kbd {
   display: block;
   font-weight: 600;
 }
-
 
 .setrow-control {
   flex: none;
@@ -4483,12 +4387,6 @@ kbd {
   font-weight: 500;
 }
 
-.section-hint {
-  margin: -4px 0 0;
-  font-size: calc(12.5px * var(--ts));
-  color: var(--ink-3);
-}
-
 .habit-add select {
   flex: none;
   max-width: 42%;
@@ -4499,17 +4397,6 @@ kbd {
   background: var(--paper);
   color: var(--ink);
   font-size: calc(13px * var(--ts));
-}
-
-
-
-
-
-
-
-
-.check-round {
-  border-radius: 50%;
 }
 
 .hrow.is-kept .row-title {
@@ -4532,10 +4419,6 @@ kbd {
 
 .hrow-late {
   color: var(--alert);
-}
-
-.hrow-meta {
-  gap: 10px;
 }
 
 .hdots {
@@ -4625,7 +4508,6 @@ kbd {
   pointer-events: none;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
 }
-
 
 .stk {
   margin-top: 8px;
@@ -5264,32 +5146,6 @@ kbd {
 }
 
 @media (max-width: 760px) {
-  .htiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .htile {
-    padding: 10px;
-  }
-
-  .htile strong {
-    font-size: calc(20px * var(--ts));
-  }
-
-  /* On a phone the dots give way to the title; the streak stays at the end of the row. */
-  .row.hrow {
-    flex-wrap: nowrap;
-  }
-
-  .hrow .row-meta {
-    flex-basis: auto;
-    padding-left: 0;
-  }
-
-  .hrow .hdots {
-    display: none;
-  }
-
   .habit-ranks li {
     grid-template-columns: minmax(0, 1fr) auto;
   }

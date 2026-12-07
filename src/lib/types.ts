@@ -7,7 +7,7 @@ export type Day = string;
 
 export interface Item {
   id: string;
-  /** null = top of the pyramid (kind 'goal') or the inbox (anything else). */
+  /** null = top of the pyramid (kind 'goal') or not placed yet (anything else). */
   parentId: string | null;
   kind: Kind;
   title: string;
@@ -35,6 +35,7 @@ export interface Item {
   deleted: boolean;
 }
 
+/** 'review' entries came from the weekly review, which is gone; old ones still show in an item's log. */
 export type LogKind = 'note' | 'done' | 'review' | 'rating';
 
 export interface LogEntry {

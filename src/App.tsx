@@ -245,9 +245,6 @@ export function App() {
         </div>
         <div className="rail-label">Focus</div>
         <div className="rail-nav">{scopes}</div>
-        {pinned.length === 0 && !empty && (
-          <p className="rail-hint">Pin a branch of the pyramid to work inside it. Open an item and use the pin at the top.</p>
-        )}
         <span className="spacer" />
         <button
           type="button"

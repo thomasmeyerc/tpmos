@@ -13,7 +13,7 @@ import {
 import { KINDS } from '../lib/types';
 import { signIn, signOut, syncConfigured, syncNow } from '../lib/sync';
 import { store, takeSyncWanted, useData, useSettings, useSync } from '../state';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 declare const __APP_VERSION__: string;
 declare const __BUILD_TIME__: string;
@@ -531,18 +531,6 @@ export function Settings() {
       </Group>
 
       <Group title="To do and check-ins">
-        <Row label="Look ahead">
-          <Choice
-            label="Look ahead"
-            value={s.horizon}
-            onChange={(horizon) => set({ horizon })}
-            options={[
-              { value: 3, label: '3 days' },
-              { value: 7, label: '7 days' },
-              { value: 14, label: '14 days' },
-            ]}
-          />
-        </Row>
         <Row label="Show what is done today">
           <Switch label="Show what is done today" on={s.showDoneToday} onChange={(showDoneToday) => set({ showDoneToday })} />
         </Row>

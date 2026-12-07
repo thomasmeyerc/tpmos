@@ -1,10 +1,11 @@
--- Work OS: database for syncing one person's pyramid between devices.
+-- TPMos: database for syncing one person's pyramid between devices.
 -- Run once in the Supabase SQL editor. Safe to run again.
 
 create table if not exists public.items (
   id            uuid primary key,
   user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
   parent_id     uuid,
+  -- 'area' is no longer made; it stays allowed so rows synced by older versions remain valid.
   kind          text not null check (kind in ('goal', 'area', 'objective', 'initiative', 'task')),
   title         text not null,
   notes         text not null default '',

@@ -53,11 +53,6 @@ export function isChore(item: Item): boolean {
   return item.kind === 'task' && !!item.chore && item.parentId === null;
 }
 
-/** Everything that has not been filed under the pyramid yet. Chores and habits have a home of their own. */
-export function inbox(ix: Index): Item[] {
-  return childrenOf(ix, null).filter((i) => i.kind !== 'goal' && !isChore(i) && !isHabit(i));
-}
-
 /** From the top of the pyramid down to the item itself. */
 export function pathOf(ix: Index, id: string): Item[] {
   const path: Item[] = [];
@@ -185,15 +180,6 @@ export function habitItems(ix: Index, scopeId: string | null): Item[] {
   return out.sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
 }
 
-export interface TodayBuckets {
-  overdue: Item[];
-  today: Item[];
-  active: Item[];
-  upcoming: Item[];
-  doneToday: Item[];
-  ongoing: Item[];
-}
-
 /** A rating older than this many days asks for a fresh check-in (set in Settings). */
 let staleDays = 7;
 
@@ -236,34 +222,6 @@ export function attentionDay(it: Item): Day | null {
 export function needsAttention(it: Item, now: Day): boolean {
   const d = attentionDay(it);
   return d !== null && d <= now;
-}
-
-export function todayBuckets(ix: Index, scopeId: string | null, now: Day, horizonDays = 7): TodayBuckets {
-  const b: TodayBuckets = { overdue: [], today: [], active: [], upcoming: [], doneToday: [], ongoing: ongoingItems(ix, scopeId) };
-  const horizon = addDays(now, horizonDays);
-  for (const it of openTasks(ix, scopeId)) {
-    if (it.end && it.end < now) b.overdue.push(it);
-    else if ((it.planned && it.planned <= now) || it.end === now) b.today.push(it);
-    else if (it.status === 'active') b.active.push(it);
-    else {
-      const day = attentionDay(it);
-      if (day && day <= horizon) b.upcoming.push(it);
-    }
-  }
-  for (const it of ix.byId.values()) {
-    if (it.kind !== 'task' || it.status !== 'done' || !it.completedAt) continue;
-    if (dayOf(it.completedAt) !== now) continue;
-    if (parentOf(ix, it) !== null && !inScope(ix, it, scopeId)) continue;
-    b.doneToday.push(it);
-  }
-  const byDay = (a: Item, c: Item) =>
-    (attentionDay(a) ?? '9999').localeCompare(attentionDay(c) ?? '9999') || a.sort - c.sort;
-  b.overdue.sort(byDay);
-  b.today.sort((a, c) => Number(c.status === 'active') - Number(a.status === 'active') || byDay(a, c));
-  b.active.sort(byDay);
-  b.upcoming.sort(byDay);
-  b.doneToday.sort((a, c) => (c.completedAt ?? '').localeCompare(a.completedAt ?? ''));
-  return b;
 }
 
 /** New dates for a repeating task once the current occurrence is done. */

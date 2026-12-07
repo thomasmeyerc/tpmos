@@ -38,9 +38,10 @@ export function NewItemDialog({
   );
   const [title, setTitle] = useState(initialTitle);
   const [query, setQuery] = useState('');
-  const fits = (p: Item) => parentKinds(kind).includes(p.kind);
-  const defaultPlace = (): Place => (scope && fits(scope) ? scope.id : top && fits(top) ? top.id : null);
-  const [place, setPlace] = useState<Place>(defaultPlace);
+  const fitsFor = (k: Kind, p: Item) => parentKinds(k).includes(p.kind);
+  const fits = (p: Item) => fitsFor(kind, p);
+  const defaultPlace = (k: Kind): Place => (scope && fitsFor(k, scope) ? scope.id : top && fitsFor(k, top) ? top.id : null);
+  const [place, setPlace] = useState<Place>(() => defaultPlace(kind));
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -48,12 +49,12 @@ export function NewItemDialog({
     input.current?.select();
   }, []);
 
-  // A new type may not fit where it was going to be placed.
-  useEffect(() => {
+  /** A new type may not fit where it was going to be placed; then it goes to its usual place. */
+  const chooseKind = (k: Kind) => {
+    setKind(k);
     const p = place ? ix.byId.get(place) : null;
-    if (place && (!p || !fits(p))) setPlace(defaultPlace());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind]);
+    if (place && (!p || !fitsFor(k, p))) setPlace(defaultPlace(k));
+  };
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -101,7 +102,7 @@ export function NewItemDialog({
               role="radio"
               aria-checked={kind === k}
               className={`kindpick-opt${kind === k ? ' is-on' : ''}`}
-              onClick={() => setKind(k)}
+              onClick={() => chooseKind(k)}
             >
               <KindIcon kind={k} size={20} />
               {KIND_LABEL[k]}

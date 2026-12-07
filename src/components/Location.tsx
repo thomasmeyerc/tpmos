@@ -151,7 +151,6 @@ export function JumpDialog({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  useEffect(() => setActive(0), [query]);
   useEffect(() => {
     list.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
@@ -169,7 +168,10 @@ export function JumpDialog({ onClose }: { onClose: () => void }) {
             role="combobox"
             aria-expanded="true"
             aria-controls="jump-results"
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') onClose();
               else if (e.key === 'ArrowDown') {

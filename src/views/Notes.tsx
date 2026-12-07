@@ -19,7 +19,7 @@ import {
 import { parentOf } from '../lib/tree';
 import { KIND_LABEL, type BlockType, type Note, type NoteBlock } from '../lib/types';
 import { openItem, openNote, setNoteSort, store, useData, useUi } from '../state';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 const EMOJI = [
   '🙂', '😀', '😅', '😍', '🤔', '😴', '😬', '😢',

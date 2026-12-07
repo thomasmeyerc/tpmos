@@ -5,8 +5,8 @@ import { RowList, TaskRow } from '../components/TaskRow';
 import { dayOf, today } from '../lib/dates';
 import { attentionDay, inScope, isHabit, needsAttention, parentOf, todoTasks } from '../lib/tree';
 import type { Item } from '../lib/types';
-import { store, useData, useUi } from '../state';
-import { ViewHead } from './ViewHead';
+import { store, useData, useSettings, useUi } from '../state';
+import { ViewHead } from '../components/ViewHead';
 
 type Show = 'all' | 'goals' | 'chores';
 const SHOW_LABEL: Record<Show, string> = { all: 'All', goals: 'Goals', chores: 'Chores' };
@@ -33,6 +33,7 @@ const isGoalTask = (ix: Parameters<typeof parentOf>[0], t: Item) => parentOf(ix,
 export function Today() {
   const { ix } = useData();
   const { scopeId } = useUi();
+  const { showDoneToday } = useSettings();
   const now = today();
   const [showDone, setShowDone] = useState(false);
   const [filing, setFiling] = useState<Item | null>(null);
@@ -141,7 +142,7 @@ export function Today() {
 
       {filing && <MovePicker item={filing} onClose={() => setFiling(null)} />}
 
-      {doneToday.length > 0 && (
+      {showDoneToday && doneToday.length > 0 && (
         <div className="section">
           <button type="button" className="link" onClick={() => setShowDone(!showDone)}>
             {showDone ? 'Hide' : 'Show'} done today ({doneToday.length})

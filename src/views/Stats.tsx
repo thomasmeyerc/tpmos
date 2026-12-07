@@ -8,7 +8,7 @@ import { RATING_LABEL, STATUS_LABEL, type Status } from '../lib/types';
 import { ongoingItems } from '../lib/tree';
 import { RatingBadge, RatingHistory } from '../components/Rating';
 import { openItem, setScope, useData, useUi } from '../state';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 const RANGES: Range[] = ['week', 'month', 'quarter', 'year'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

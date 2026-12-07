@@ -17,7 +17,6 @@ const PATHS: Record<string, ReactNode> = {
   habit: <path d="M20 12a8 8 0 1 1-8-8M20 4v4h-4M8.5 12.5l2.4 2.4 4.6-5" />,
   chore: <path d="M4 11.5 12 5l8 6.5M6.5 9.5V19h11V9.5M10 19v-5h4v5" />,
   flame: <path d="M12 21c3.6 0 6-2.4 6-5.8 0-3.2-2.3-5.3-3.6-7.7-.6 1.6-1.4 2.6-2.6 3C12.4 7.6 11 5 8.7 3.5 8.9 7 6 9.4 6 14.3 6 18.3 8.5 21 12 21Z" />,
-  review: <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4M8.5 12.5l2.4 2.4 4.6-5" />,
   filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   sort: <path d="M8 4v16m0 0-3.5-3.5M8 20l3.5-3.5M16 20V4m0 0-3.5 3.5M16 4l3.5 3.5" />,
   search: (
@@ -281,14 +280,3 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-export function Section({ title, count, tone, children }: { title: string; count?: number; tone?: 'late' | 'now'; children: ReactNode }) {
-  return (
-    <section className={`section${tone ? ` section-${tone}` : ''}`}>
-      <h2 className="section-title">
-        {title}
-        {count !== undefined && <span className="section-count">{count}</span>}
-      </h2>
-      {children}
-    </section>
-  );
-}

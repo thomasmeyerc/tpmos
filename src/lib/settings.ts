@@ -38,8 +38,6 @@ export interface Settings {
   /** The Focus shortcuts in the order dragged into; newly pinned ones follow the rest. */
   pinOrder: string[];
 
-  /** How many days ahead To do looks. */
-  horizon: number;
   showDoneToday: boolean;
   /** After this many days an ongoing rating asks for a new check-in. */
   checkInDays: number;
@@ -78,7 +76,6 @@ export const DEFAULTS: Settings = {
   showPaths: true,
   levelNames: { ...DEFAULT_LEVEL_NAMES },
   pinOrder: [],
-  horizon: 7,
   showDoneToday: true,
   checkInDays: 7,
   weekStartsOn: 1,
@@ -87,15 +84,24 @@ export const DEFAULTS: Settings = {
 
 const KEY = 'lifeos.settings';
 
-/** Reads saved settings, keeping only values that are still valid, so an old copy never breaks the app. */
 function load(): Settings {
-  let saved: Partial<Settings> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return readSettings(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
   } catch {
     // Settings are a convenience; defaults are used without them.
+    return readSettings({});
   }
+}
+
+/**
+ * Turns a saved copy of the settings into valid settings, so an old copy never breaks the app:
+ * settings and views that were removed are dropped, and views added since join the menu once.
+ */
+export function readSettings(stored: unknown): Settings {
+  const saved = (stored && typeof stored === 'object' ? stored : {}) as Partial<Settings>;
   const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES } };
+  // Settings that no longer exist are dropped rather than carried along.
+  for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete (s as unknown as Record<string, unknown>)[k];
   // Only the levels that exist; a name kept from a removed level (Area) is dropped.
   for (const k of Object.keys(DEFAULT_LEVEL_NAMES) as Kind[]) {
     const v = (saved.levelNames as Partial<Record<Kind, string>> | undefined)?.[k];

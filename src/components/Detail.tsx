@@ -53,11 +53,17 @@ function useDraft(id: string, value: string, save: (v: string) => void) {
     }
   };
 
+  // Another item: start from its text (the panel is keyed by item, so this is a safety net).
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    setDraft(value);
+  }
+
   // Each item gets its own box, so text typed for one item can never be saved onto another.
   useEffect(() => {
     const b: Box = { draft: value, saved: value, save };
     box.current = b;
-    setDraft(value);
     return () => flushBox(b);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -192,7 +198,6 @@ export function Detail({ item }: { item: Item }) {
   const [moving, setMoving] = useState(false);
   const [kindAnchor, setKindAnchor] = useState<HTMLElement | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  useEffect(() => setConfirmDelete(false), [item.id]);
 
   const title = useDraft(item.id, item.title, (v) => store.updateItem(item.id, { title: v.trim() || 'Untitled' }));
   const notes = useDraft(item.id, item.notes, (v) => store.updateItem(item.id, { notes: v }));

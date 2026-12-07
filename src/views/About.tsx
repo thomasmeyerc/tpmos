@@ -1,6 +1,6 @@
 import { Icon, KindIcon } from '../components/bits';
 import { KINDS, KIND_LABEL, RATINGS, RATING_LABEL, type Kind } from '../lib/types';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 const LEVELS: Record<Kind, { what: string; example: string }> = {
   goal: {

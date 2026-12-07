@@ -186,7 +186,7 @@ export class Store {
 
   /**
    * Changes what level an item is on. A task cannot hold other items, and a top goal stays a
-   * goal (anything else at the top level is the inbox). Returns false when refused.
+   * goal (anything else at the top level is not placed yet). Returns false when refused.
    */
   setKind(id: string, kind: Kind): boolean {
     const cur = this.ix.byId.get(id);
