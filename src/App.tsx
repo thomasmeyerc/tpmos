@@ -7,7 +7,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
 import { isDue } from './lib/habits';
-import { attentionDay, habitItems, inbox, isOpen, pathOf, todoTasks } from './lib/tree';
+import { habitItems, inbox, isOpen, needsAttention, pathOf, todoTasks } from './lib/tree';
 import { updateSettings, type MenuView } from './lib/settings';
 import { applyOrder } from './lib/order';
 import { useReorder } from './components/useReorder';
@@ -157,10 +157,7 @@ export function App() {
   const pinned = reorder.order.map((id) => ix.byId.get(id)!).filter(Boolean);
   const counts = useMemo(() => {
     // To do counts what is due or planned by today; Habits counts the ones still to tick today.
-    const todo = todoTasks(ix, ui.scopeId).filter((t) => {
-      const d = attentionDay(t);
-      return d !== null && d <= now;
-    }).length;
+    const todo = todoTasks(ix, ui.scopeId).filter((t) => needsAttention(t, now)).length;
     const habits = habitItems(ix, ui.scopeId).filter((h) => isDue(h, now)).length;
     return { today: todo, habits, inbox: inbox(ix).filter(isOpen).length };
   }, [ix, ui.scopeId, now]);

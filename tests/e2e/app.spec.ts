@@ -62,6 +62,32 @@ test.describe('To do', () => {
     await expect(page.locator('.row', { hasText: 'Replace the hallway bulb' })).toBeVisible();
   });
 
+  test('the tasks the badge counts are on top, in the badge colour', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    const badge = page.locator('.navcount-now, .tab-count').filter({ visible: true }).first();
+    const n = Number(await badge.textContent());
+    expect(n).toBeGreaterThan(0);
+    const rows = await page.locator('.view > .sheet .row').evaluateAll((els) =>
+      els.map((el) => ({ now: el.classList.contains('is-now'), bg: getComputedStyle(el).backgroundColor, bar: getComputedStyle(el).boxShadow })),
+    );
+    // Exactly the counted tasks are marked, and they come first.
+    expect(rows.map((r) => r.now)).toEqual(rows.map((_, i) => i < n));
+    // The mark uses the badge's colour: its tint as the row background, or its solid colour as the bar.
+    const badgeBg = await badge.evaluate((el) => getComputedStyle(el).backgroundColor);
+    for (const r of rows.slice(0, n)) expect(r.bg === badgeBg || r.bar.includes(badgeBg)).toBe(true);
+    expect(rows[n].bg).not.toBe(rows[0].bg);
+  });
+
+  test('a task shows only the level right above it, not the whole path', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    const row = page.locator('.view > .sheet .row', { hasText: 'Send the survey summary to the team' });
+    const crumbs = row.locator('.crumbs');
+    await expect(crumbs).toHaveText('Customer feedback survey');
+    await expect(crumbs).toHaveAttribute('title', /Current job › .*Customer feedback survey$/);
+  });
+
   test('the Goals filter leaves chores out', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'To do');
@@ -234,6 +260,29 @@ test.describe('pyramid outline type', () => {
     });
     expect(steps.length).toBeGreaterThan(1);
     for (const s of steps) expect(s).toBe(16);
+  });
+});
+
+test.describe('How it works', () => {
+  test('the pyramid figure has the levels and icons of the real Pyramid', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    const icons = await page.locator('.tree .kind').evaluateAll((els) =>
+      Object.fromEntries(els.map((el) => [el.getAttribute('aria-label'), el.querySelector('svg')!.innerHTML])),
+    );
+    await goTo(page, 'How it works');
+    const bars = page.locator('.pyrfig-bars li');
+    await expect(bars).toHaveText(['Goal', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
+    for (const bar of await bars.all()) {
+      const kind = bar.locator('.kind');
+      const name = (await kind.getAttribute('aria-label'))!;
+      if (icons[name]) expect(await kind.locator('svg').innerHTML()).toBe(icons[name]);
+    }
+    // No bar is singled out: they all look the same, as rows do in the Pyramid.
+    const bgs = await bars.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+    expect(new Set(bgs).size).toBe(1);
+    // Names of things that are no longer in the app.
+    await expect(page.locator('.view')).not.toContainText('Graph');
   });
 });
 

@@ -13,6 +13,7 @@ import {
 import { daysUntil, dueDay, habitStats, isDue, periodOf, periodWord, recentDays } from './habits';
 import { newBlock } from './notes';
 import { applyOrder, moveTo } from './order';
+import { needsAttention } from './tree';
 import { itemFromRow, itemToRow, logFromRow, logToRow, noteFromRow, noteToRow } from './syncCore';
 import type { Day, Item, LogEntry, Note, Repeat } from './types';
 
@@ -185,5 +186,16 @@ describe('hand-made order', () => {
     expect(moveTo(['a', 'b', 'c'], 'a', 1)).toEqual(['b', 'a', 'c']);
     expect(moveTo(['a', 'b', 'c'], 'a', 9)).toEqual(['b', 'c', 'a']);
     expect(moveTo(['a', 'b', 'c'], 'z', 0)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('the To do badge', () => {
+  it('counts a task planned or due today or earlier, by whichever comes first', () => {
+    const t = (extra: Partial<Item>) => habit(null as unknown as Repeat, '2026-11-01', { repeat: null, ...extra });
+    expect(needsAttention(t({ planned: THU }), THU)).toBe(true);
+    expect(needsAttention(t({ end: '2026-12-01' }), THU)).toBe(true);
+    expect(needsAttention(t({ planned: '2026-12-10', end: '2026-12-02' }), THU)).toBe(true);
+    expect(needsAttention(t({ planned: '2026-12-04' }), THU)).toBe(false);
+    expect(needsAttention(t({}), THU)).toBe(false);
   });
 });

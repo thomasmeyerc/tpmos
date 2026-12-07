@@ -580,6 +580,16 @@ h2 {
   background: color-mix(in srgb, var(--sunken) 55%, transparent);
 }
 
+/* A task the To do badge counts: the badge's colour, as a tint with a bar on the left. */
+.row.is-now {
+  background: var(--now-tint);
+  box-shadow: inset 3px 0 0 var(--now);
+}
+
+.row.is-now:hover {
+  background: color-mix(in srgb, var(--now-tint) 80%, var(--now) 20%);
+}
+
 .row.is-selected,
 .trow.is-selected,
 .tl-row.is-selected .tl-label {
@@ -3951,21 +3961,15 @@ button.bead::after {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 44px;
+  height: 38px;
+  padding: 0 10px;
+  overflow: hidden;
   border-radius: 8px;
   background: var(--sunken);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.pyrfig-bars li:first-child {
-  background: var(--now-tint);
-  color: var(--now-ink);
-}
-
-.pyrfig-bars li:first-child .kind {
-  color: inherit;
-}
 
 .pyrfig-side {
   display: flex;
