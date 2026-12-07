@@ -988,6 +988,18 @@ h2 {
 
 .tree {
   container-type: inline-size;
+  /* One column that is as wide as the list, or as the widest row's minimum when a branch is
+     nested too deep to fit; then the whole list scrolls sideways, and nothing spills out. */
+  display: grid;
+  grid-template-columns: minmax(100%, max-content);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+
+/* A title keeps enough room to be read, however deep it sits. */
+.tree .trow-title {
+  min-width: 6em;
 }
 
 .tree > * + * {
@@ -1064,6 +1076,12 @@ h2 {
 
 .trow-adding .quickadd {
   flex: 1;
+  /* The box may shrink to the room it has; the field never sets its width. */
+  min-width: min(12em, 100%);
+}
+
+.trow-adding .quickadd input {
+  width: 0;
 }
 
 .trow-adding .quickadd {

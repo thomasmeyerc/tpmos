@@ -128,7 +128,7 @@ export function Pyramid() {
         {!canDrag && (
           <p className="hint">Dragging to move is off while a filter or a sort is on. Choose “Pyramid order” and clear the filter to move items.</p>
         )}
-        <div className="sheet tree" role="tree">
+        <div className="sheet tree" role="tree" data-scroll-x>
           {rows.flatMap(({ item, depth, hasChildren }, i) => {
             const open = tf ? true : isExpanded(item.id, depth);
             const isTask = item.kind === 'task';

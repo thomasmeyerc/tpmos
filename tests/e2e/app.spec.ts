@@ -291,3 +291,40 @@ test.describe('Focus order', () => {
     await expect(page.locator(`${list} .scope.is-on`)).toHaveText('Health');
   });
 });
+
+test.describe('pyramid on a narrow screen', () => {
+  test('the new-item field under a nested item stays inside the list', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByRole('button', { name: 'Add under Run a half marathon in May' }).click();
+    const kind = page.getByRole('menuitem').first();
+    if (await kind.isVisible().catch(() => false)) await kind.click();
+    const field = page.locator('.trow-adding .quickadd');
+    await expect(field).toBeVisible();
+    const box = await page.evaluate(() => {
+      const tree = document.querySelector('.tree') as HTMLElement;
+      const add = document.querySelector('.trow-adding .quickadd') as HTMLElement;
+      return { treeRight: tree.getBoundingClientRect().right, addRight: add.getBoundingClientRect().right, scrolled: tree.scrollLeft };
+    });
+    expect(box.addRight).toBeLessThanOrEqual(box.treeRight + 1);
+    expect(box.scrolled, 'the list slid sideways').toBe(0);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('when rows are too wide to fit, the list scrolls sideways and the page does not', async ({ page }) => {
+    test.skip(!isPhone(page), 'phone only');
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.setViewportSize({ width: 300, height: 700 });
+    const tree = page.locator('.tree');
+    const { sw, cw } = await tree.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+    expect(sw, 'the list can scroll to show the deep rows').toBeGreaterThan(cw);
+    await tree.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    // The last thing on a deep row (its add button) is reachable inside the list.
+    const add = page.getByRole('button', { name: 'Add under Current job' });
+    const a = (await add.boundingBox())!;
+    const t = (await tree.boundingBox())!;
+    expect(a.x + a.width).toBeLessThanOrEqual(t.x + t.width + 1);
+    await expectNoSidewaysScroll(page);
+  });
+});
