@@ -62,6 +62,23 @@ test.describe('To do', () => {
     await expect(page.locator('.row', { hasText: 'Replace the hallway bulb' })).toBeVisible();
   });
 
+  test('the tasks the badge counts are on top, in the badge colour', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    const badge = page.locator('.navcount-now, .tab-count').filter({ visible: true }).first();
+    const n = Number(await badge.textContent());
+    expect(n).toBeGreaterThan(0);
+    const rows = await page.locator('.view > .sheet .row').evaluateAll((els) =>
+      els.map((el) => ({ now: el.classList.contains('is-now'), bg: getComputedStyle(el).backgroundColor, bar: getComputedStyle(el).boxShadow })),
+    );
+    // Exactly the counted tasks are marked, and they come first.
+    expect(rows.map((r) => r.now)).toEqual(rows.map((_, i) => i < n));
+    // The mark uses the badge's colour: its tint as the row background, or its solid colour as the bar.
+    const badgeBg = await badge.evaluate((el) => getComputedStyle(el).backgroundColor);
+    for (const r of rows.slice(0, n)) expect(r.bg === badgeBg || r.bar.includes(badgeBg)).toBe(true);
+    expect(rows[n].bg).not.toBe(rows[0].bg);
+  });
+
   test('the Goals filter leaves chores out', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'To do');

@@ -3,7 +3,7 @@ import { Empty, QuickAdd } from '../components/bits';
 import { MovePicker } from '../components/MovePicker';
 import { RowList, TaskRow } from '../components/TaskRow';
 import { dayOf, today } from '../lib/dates';
-import { attentionDay, inScope, isHabit, parentOf, todoTasks } from '../lib/tree';
+import { attentionDay, inScope, isHabit, needsAttention, parentOf, todoTasks } from '../lib/tree';
 import type { Item } from '../lib/types';
 import { store, useData, useUi } from '../state';
 import { ViewHead } from './ViewHead';
@@ -27,7 +27,8 @@ const isGoalTask = (ix: Parameters<typeof parentOf>[0], t: Item) => parentOf(ix,
 /**
  * To do: one plain list of every open task in the focus, with a field to add a new one and a
  * box to tick each off. Tasks for the pyramid and chores share the list; habits have their own
- * view. Dated tasks come first, earliest day on top, then the rest.
+ * view. The tasks the badge counts (planned or due by today) are on top and marked in the same
+ * colour, then the other dated tasks, earliest day first, then the rest.
  */
 export function Today() {
   const { ix } = useData();
@@ -49,11 +50,12 @@ export function Today() {
     () =>
       todoTasks(ix, scopeId).sort(
         (a, b) =>
+          Number(needsAttention(b, now)) - Number(needsAttention(a, now)) ||
           (attentionDay(a) ?? '9999').localeCompare(attentionDay(b) ?? '9999') ||
           a.sort - b.sort ||
           a.createdAt.localeCompare(b.createdAt),
       ),
-    [ix, scopeId],
+    [ix, scopeId, now],
   );
   const goals = open.filter((t) => isGoalTask(ix, t));
   const chores = open.filter((t) => t.chore);
@@ -128,7 +130,7 @@ export function Today() {
       {shown.length ? (
         <RowList>
           {shown.map((t) => (
-            <TaskRow key={t.id} ix={ix} item={t} />
+            <TaskRow key={t.id} ix={ix} item={t} attention={needsAttention(t, now)} />
           ))}
         </RowList>
       ) : (

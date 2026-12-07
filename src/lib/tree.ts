@@ -234,6 +234,12 @@ export function attentionDay(it: Item): Day | null {
   return it.planned ?? it.end;
 }
 
+/** A task that counts on the To do badge: its planned or due day is today or already past. */
+export function needsAttention(it: Item, now: Day): boolean {
+  const d = attentionDay(it);
+  return d !== null && d <= now;
+}
+
 export function todayBuckets(ix: Index, scopeId: string | null, now: Day, horizonDays = 7): TodayBuckets {
   const b: TodayBuckets = { overdue: [], today: [], active: [], upcoming: [], doneToday: [], ongoing: ongoingItems(ix, scopeId) };
   const horizon = addDays(now, horizonDays);
