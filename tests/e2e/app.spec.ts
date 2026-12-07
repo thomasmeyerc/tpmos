@@ -218,6 +218,23 @@ test.describe('pyramid outline type', () => {
     }
     expect(wrong).toEqual([]);
   });
+
+  test('each level of nesting steps in by a small, even amount', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    const steps = await page.locator('.tree [role="treeitem"]').evaluateAll((items) => {
+      const left = (it: Element) => (it.querySelector(':scope > .trow .trow-title') as HTMLElement).getBoundingClientRect().left;
+      const byLevel = new Map<number, number>();
+      for (const it of items) {
+        const level = Number(it.getAttribute('aria-level'));
+        if (!byLevel.has(level)) byLevel.set(level, left(it));
+      }
+      const levels = [...byLevel.keys()].sort((a, b) => a - b);
+      return levels.slice(1).map((l) => Math.round(byLevel.get(l)! - byLevel.get(l - 1)!));
+    });
+    expect(steps.length).toBeGreaterThan(1);
+    for (const s of steps) expect(s).toBe(16);
+  });
 });
 
 test.describe('where you are', () => {

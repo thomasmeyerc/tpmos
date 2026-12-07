@@ -14,6 +14,9 @@ import { today } from '../lib/dates';
 import { useTreeDrag } from './treeDrag';
 import { ViewHead } from './ViewHead';
 
+/** How far each level of nesting is pushed in (px). */
+const INDENT = 16;
+
 export function Pyramid() {
   const { ix } = useData();
   const { scopeId, expanded, selectedId, pyramidMode } = useUi();
@@ -63,7 +66,7 @@ export function Pyramid() {
   };
 
   const adder = addParent >= 0 && adding && (
-    <div key="adder" className="trow-adding" style={{ paddingLeft: 34 + (rows[addParent].depth + 1) * 22 }}>
+    <div key="adder" className="trow-adding" style={{ paddingLeft: 34 + (rows[addParent].depth + 1) * INDENT }}>
       <KindIcon kind={adding.kind} />
       <QuickAdd
         autoFocus
@@ -141,7 +144,7 @@ export function Pyramid() {
                   }${
                     drag?.id === item.id ? ' is-dragged' : ''
                   }${drag?.target?.id === item.id ? ` drop-${drag.target.pos}${drag.blocked !== null ? ' drop-blocked' : ''}` : ''}`}
-                  style={{ paddingLeft: 6 + depth * 22, ['--drop-left' as string]: `${30 + depth * 22}px` }}
+                  style={{ paddingLeft: 6 + depth * INDENT, ['--drop-left' as string]: `${30 + depth * INDENT}px` }}
                   data-drop-id={item.id}
                   data-open={open && hasChildren}
                   data-closed={!open && hasChildren}
