@@ -551,5 +551,5 @@ export function Detail({ item }: { item: Item }) {
 }
 
 function article(kind: Kind) {
-  return kind === 'area' || kind === 'objective' || kind === 'initiative' ? 'an' : 'a';
+  return kind === 'objective' || kind === 'initiative' ? 'an' : 'a';
 }

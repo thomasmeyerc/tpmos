@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { expectNoSidewaysScroll, goTo, isPhone, openWithSample, watchErrors } from './helpers';
 
@@ -258,7 +259,7 @@ test.describe('pyramid outline type', () => {
       const levels = [...byLevel.keys()].sort((a, b) => a - b);
       return levels.slice(1).map((l) => Math.round(byLevel.get(l)! - byLevel.get(l - 1)!));
     });
-    // The outline opens two levels (areas and what sits in them), so there is at least one step.
+    // The outline opens two levels (objectives and what sits in them), so there is at least one step.
     expect(steps.length).toBeGreaterThan(0);
     for (const s of steps) expect(s).toBe(16);
   });
@@ -273,8 +274,8 @@ test.describe('How it works', () => {
     );
     await goTo(page, 'How it works');
     const bars = page.locator('.pyrfig-bars li');
-    // The top is the one life goal by name, so the word Goal appears only once.
-    await expect(bars).toHaveText(['Happy life', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
+    // The top is the one life goal by name; there are no areas.
+    await expect(bars).toHaveText(['Happy life', 'Objective', 'Initiative', 'Task']);
     for (const bar of await bars.all()) {
       const kind = bar.locator('.kind');
       const name = (await kind.getAttribute('aria-label'))!;
@@ -285,6 +286,32 @@ test.describe('How it works', () => {
     expect(new Set(bgs).size).toBe(1);
     // Names of things that are no longer in the app.
     await expect(page.locator('.view')).not.toContainText('Graph');
+  });
+});
+
+test.describe('moving to one goal without areas', () => {
+  test('an old pyramid with areas is moved on load: areas gone, every level one down', async ({ page }) => {
+    // The sample data as it looked before: areas, and goals inside them.
+    const old = readFileSync(new URL('../../scripts/preview-seed.js', import.meta.url), 'utf8')
+      .replace('location.reload();', '')
+      .replace(/mk\('(a[123])', 'g1', 'objective'/g, "mk('$1', 'g1', 'area'")
+      .replace(/mk\('(h1|h2|w1|w2|w3)', '(\w+)', 'objective'/g, "mk('$1', '$2', 'goal'")
+      .replace(/mk\('(o1|o2|o3|w3o1)', '(\w+)', 'initiative'/g, "mk('$1', '$2', 'objective'");
+    expect(old).toContain("'area', 'Health'");
+    await page.goto('/');
+    await expect(page.locator('.main')).toBeVisible();
+    await page.evaluate(`(${old})()`);
+    await page.reload();
+    await goTo(page, 'Pyramid');
+    const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
+    await expect(top.first()).toHaveText('Run a half marathon in May');
+    await expect(page.locator('.tree .trow-title', { hasText: /^Health$/ })).toHaveCount(0);
+    const kind = (title: string) =>
+      page.locator('.tree .trow', { hasText: title }).first().locator('.kind').getAttribute('aria-label');
+    expect(await kind('Current job')).toBe('Objective');
+    await goTo(page, 'Settings');
+    await expect(page.locator('.deleted-list li', { hasText: 'Health' })).toHaveCount(0);
+    await expect(page.getByText('Area', { exact: true })).toHaveCount(0);
   });
 });
 
@@ -392,13 +419,13 @@ test.describe('pyramid levels', () => {
     await expect(page.locator('.map')).toBeVisible();
   };
 
-  test('the outline starts at the areas; the top goal is only in the map', async ({ page }) => {
+  test('the outline starts at the objectives; the top goal is only in the map', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
     await expect(top).toHaveText([/Health/, /Wealth/, /Happiness/]);
     await expect(page.locator('.tree .trow-title', { hasText: 'Happy life' })).toHaveCount(0);
-    // Branches open as deep as before: the goals inside the areas are visible.
+    // Branches open as deep as before: the objectives inside them are visible.
     await expect(page.locator('.tree .trow-title', { hasText: 'Current job' })).toBeVisible();
     await page.getByRole('button', { name: 'Map' }).or(page.getByRole('radio', { name: 'Map' })).first().click();
     await expect(page.locator('.mblock', { hasText: 'Happy life' })).toBeVisible();

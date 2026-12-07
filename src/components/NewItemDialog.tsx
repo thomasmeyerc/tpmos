@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { pathOf, visibleRows } from '../lib/tree';
+import { defaultChildKind, pathOf, roots, visibleRows } from '../lib/tree';
 import { KINDS, KIND_LABEL, parentKinds, type Item, type Kind } from '../lib/types';
 import { store, useData, useUi } from '../state';
 import { Icon, KindIcon } from './bits';
@@ -30,13 +30,16 @@ export function NewItemDialog({
   const { ix } = useData();
   const { scopeId } = useUi();
   const scope = scopeId ? ix.byId.get(scopeId) : undefined;
+  // There is one goal, at the top; new items go below it unless there is none yet.
+  const tops = roots(ix);
+  const top = tops.length === 1 ? tops[0] : undefined;
   const [kind, setKind] = useState<Kind>(
-    initialKind ?? (scope ? KINDS.find((k) => parentKinds(k).includes(scope.kind)) ?? 'task' : 'goal'),
+    initialKind ?? (scope ? defaultChildKind(scope) : top ? 'objective' : 'goal'),
   );
   const [title, setTitle] = useState(initialTitle);
   const [query, setQuery] = useState('');
   const fits = (p: Item) => parentKinds(kind).includes(p.kind);
-  const defaultPlace = (): Place => (scope && fits(scope) ? scope.id : null);
+  const defaultPlace = (): Place => (scope && fits(scope) ? scope.id : top && fits(top) ? top.id : null);
   const [place, setPlace] = useState<Place>(defaultPlace);
   const input = useRef<HTMLInputElement>(null);
 

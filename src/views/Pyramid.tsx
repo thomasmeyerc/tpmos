@@ -124,7 +124,7 @@ export function Pyramid() {
         </Empty>
       ) : rows.length === 0 && topShown ? (
         <Empty title={`Nothing under ${skippedTop!.title || 'your top goal'} yet`}>
-          Use “New item” to add an area, like Health or Wealth, and build downwards from it.
+          Use “New item” to add an objective, like Health or Success in current job, and build downwards from it.
         </Empty>
       ) : rows.length === 0 ? (
         <Empty title="The pyramid is empty">Use “New item” to add a top goal and build downwards from it.</Empty>

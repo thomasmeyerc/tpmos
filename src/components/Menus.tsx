@@ -165,5 +165,5 @@ export function AddMenu({
 }
 
 export function articleFor(kind: Kind) {
-  return kind === 'area' || kind === 'objective' || kind === 'initiative' ? 'an' : 'a';
+  return kind === 'objective' || kind === 'initiative' ? 'an' : 'a';
 }

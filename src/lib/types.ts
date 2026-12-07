@@ -1,4 +1,4 @@
-export type Kind = 'goal' | 'area' | 'objective' | 'initiative' | 'task';
+export type Kind = 'goal' | 'objective' | 'initiative' | 'task';
 export type Status = 'todo' | 'active' | 'blocked' | 'done' | 'dropped';
 export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 
@@ -47,11 +47,10 @@ export interface LogEntry {
   deleted: boolean;
 }
 
-export const KINDS: Kind[] = ['goal', 'area', 'objective', 'initiative', 'task'];
+export const KINDS: Kind[] = ['goal', 'objective', 'initiative', 'task'];
 
 export const KIND_LABEL: Record<Kind, string> = {
   goal: 'Goal',
-  area: 'Area',
   objective: 'Objective',
   initiative: 'Initiative',
   task: 'Task',
@@ -75,24 +74,24 @@ export const REPEAT_LABEL: Record<Repeat, string> = {
 };
 
 /** Higher levels have a lower number. */
-export const RANK: Record<Kind, number> = { goal: 0, area: 1, objective: 2, initiative: 3, task: 4 };
+export const RANK: Record<Kind, number> = { goal: 0, objective: 1, initiative: 2, task: 3 };
 
 export const KIND_HINT: Record<Kind, string> = {
   goal: 'An outcome you want',
-  area: 'A lasting part of life',
   objective: 'A result that shows progress',
   initiative: 'A project with a start and an end',
   task: 'One action you can tick off',
 };
 
 /**
- * What can be created under an item: everything of a lower rank. Areas may also hold goals,
- * because an area of life (Wealth) can have aims of its own (Current job) with objectives below.
+ * What can be created under an item: everything of a lower rank. There is one goal, at the top.
+ * An objective can hold smaller objectives and an initiative smaller initiatives, so a big aim
+ * (Success in current job) can be split before it turns into projects.
  */
 export function childKinds(kind: Kind): Kind[] {
   if (kind === 'task') return [];
   const lower = KINDS.filter((k) => RANK[k] > RANK[kind]);
-  return kind === 'area' ? ['goal', ...lower] : lower;
+  return kind === 'goal' ? lower : [kind, ...lower];
 }
 
 /** The kinds of item a new item of this kind can be placed under. */

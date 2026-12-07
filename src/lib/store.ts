@@ -11,7 +11,7 @@ import {
   rollForward,
   type Index,
 } from './tree';
-import type { Day, Item, Kind, LogEntry, LogKind, Note, Status } from './types';
+import { KINDS, type Day, type Item, type Kind, type LogEntry, type LogKind, type Note, type Status } from './types';
 
 export interface Snapshot {
   items: Map<string, Item>;
@@ -92,6 +92,63 @@ export class Store {
     this.dirtyNotes = new Set(dirty.notes ?? []);
     this.ready = true;
     this.publish();
+    this.migrateLevels();
+  }
+
+  /**
+   * The pyramid used to have areas, and goals inside them. Now there is one goal at the top,
+   * then objectives, initiatives and tasks. Data from before is moved over once:
+   *  - an area goes away and what was in it moves up to the area's place, in the same order;
+   *  - every goal below the top becomes an objective, and every objective an initiative.
+   * A note on the top goal marks it as done, and it travels with sync, so another device never
+   * shifts the levels a second time. After that only stray areas and goals (from an old version
+   * of the app on another device) are tidied, without shifting anything else.
+   */
+  migrateLevels() {
+    const live = [...this.items.values()].filter((i) => !i.deleted);
+    const isArea = (i: Item) => (i.kind as string) === 'area';
+    const areas = live.filter(isArea);
+    const strayGoals = live.filter((i) => i.kind === 'goal' && i.parentId !== null);
+    if (!areas.length && !strayGoals.length) return;
+    const tops = live.filter((i) => i.kind === 'goal' && i.parentId === null);
+    const shift = !this.logs.has(LEVELS_NOTE_ID) && areas.length > 0;
+
+    const changed = new Map<string, Item>();
+    const put = (cur: Item, patch: Partial<Item>) => changed.set(cur.id, { ...(changed.get(cur.id) ?? cur), ...patch });
+    for (const i of live) {
+      if (i.kind === 'goal' && i.parentId !== null) put(i, { kind: 'objective' });
+      else if (shift && i.kind === 'objective') put(i, { kind: 'initiative' });
+    }
+    // Areas step aside: their contents take their place under the same parent.
+    const home = (a: Item) => a.parentId ?? (tops.length === 1 ? tops[0].id : null);
+    const kidsOf = (id: string | null) =>
+      live.filter((i) => i.parentId === id && i.id !== id).sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
+    const flatten = (list: Item[], guard = 0): Item[] =>
+      list.flatMap((i) => (isArea(i) && guard < 8 ? flatten(kidsOf(i.id), guard + 1) : [i]));
+    const parents = new Set(areas.map(home));
+    for (const p of parents) {
+      const before = kidsOf(p);
+      // Areas sitting at the very top go under the top goal, after what is there.
+      const lifted = p === null ? [] : areas.filter((a) => a.parentId === null && home(a) === p);
+      flatten([...before, ...lifted]).forEach((i, n) => put(i, { parentId: p, sort: n }));
+    }
+    for (const a of areas) put(a, { deleted: true, pinned: false });
+
+    const items = [...changed.values()].map((next) => this.touch(this.items.get(next.id)!, next));
+    const logs: LogEntry[] = [];
+    if (shift && tops.length) {
+      const stamp = this.clock().toISOString();
+      logs.push({
+        id: LEVELS_NOTE_ID,
+        itemId: tops[0].id,
+        kind: 'note',
+        text: 'The pyramid now has one goal at the top. Areas were removed and what was in them moved up; goals below the top became objectives, and objectives became initiatives.',
+        at: stamp,
+        updatedAt: stamp,
+        deleted: false,
+      });
+    }
+    this.commit({ items, logs });
   }
 
   /* ---------- items ---------- */
@@ -214,7 +271,8 @@ export class Store {
   deletedGroups(): { item: Item; count: number }[] {
     const out: { item: Item; count: number }[] = [];
     for (const it of this.items.values()) {
-      if (!it.deleted) continue;
+      // A removed area cannot come back; what was in it already moved up.
+      if (!it.deleted || !KINDS.includes(it.kind)) continue;
       const parent = it.parentId ? this.items.get(it.parentId) : undefined;
       // A child deleted together with its parent belongs to the parent's entry.
       if (parent?.deleted && sameDelete(parent, it)) continue;
@@ -248,6 +306,7 @@ export class Store {
     if (!root?.deleted) return 0;
     const back = this.deletedWith(root);
     this.commit({ items: back.map((d) => this.touch(d, { deleted: false })) });
+    this.migrateLevels();
     return back.length;
   }
 
@@ -399,12 +458,12 @@ export class Store {
     });
     const rows = [
       make(1, null, 'goal', 'Happy life', 0),
-      make(2, 1, 'area', 'Health', 0),
-      make(3, 1, 'area', 'Wealth', 1),
-      make(4, 1, 'area', 'Happiness', 2),
-      make(5, 3, 'goal', 'Career development', 0),
-      make(6, 3, 'goal', 'Job search', 1),
-      make(7, 3, 'goal', 'Current job', 2, true),
+      make(2, 1, 'objective', 'Health', 0),
+      make(3, 1, 'objective', 'Wealth', 1),
+      make(4, 1, 'objective', 'Happiness', 2),
+      make(5, 3, 'objective', 'Career development', 0),
+      make(6, 3, 'objective', 'Job search', 1),
+      make(7, 3, 'objective', 'Current job', 2, true),
     ].filter((r) => !this.items.has(r.id));
     this.commit({ items: rows });
   }
@@ -428,6 +487,7 @@ export class Store {
     const logs = (backup.logs ?? []).filter((r) => newer(r, this.logs.get(r.id)));
     const notes = (backup.notes ?? []).filter((r) => newer(r, this.notes.get(r.id)));
     this.commit({ items, logs, notes });
+    this.migrateLevels();
     return items.length + logs.length + notes.length;
   }
 
@@ -446,6 +506,7 @@ export class Store {
       },
       true,
     );
+    this.migrateLevels();
   }
 
   private settle<T extends Synced>(remote: T, local: T | undefined, dirty: Set<string>) {
@@ -565,6 +626,7 @@ export class Store {
 export function placeBlocked(ix: Index, item: Item, parentId: string | null): string | null {
   if (parentId === null) return item.kind === 'goal' ? null : 'Only goals can sit at the top of the pyramid.';
   if (parentId === item.id) return 'An item cannot go inside itself.';
+  if (item.kind === 'goal') return 'The goal stays at the top of the pyramid.';
   const target = ix.byId.get(parentId);
   if (!target) return 'That place no longer exists.';
   if (target.kind === 'task') return 'A task cannot hold other items.';
@@ -576,13 +638,17 @@ export function placeBlocked(ix: Index, item: Item, parentId: string | null): st
 export function kindBlocked(ix: Index, item: Item, kind: Kind): string | null {
   if (kind === item.kind) return null;
   if (kind === 'task' && childrenOf(ix, item.id).length > 0) return 'It has items below it, and a task cannot hold any.';
-  if (item.kind === 'goal' && item.parentId === null) return 'A top goal stays a goal. Move it under another item first.';
+  if (item.kind === 'goal' && item.parentId === null) return 'The top goal stays a goal.';
+  if (kind === 'goal') return 'There is one goal, at the top of the pyramid.';
   return null;
 }
 
 function newer<T extends { updatedAt: string }>(incoming: T, existing: T | undefined) {
   return !existing || incoming.updatedAt > existing.updatedAt;
 }
+
+/** The note that marks the move to one goal without areas. A fixed id, so every device writes the same one. */
+export const LEVELS_NOTE_ID = '00000000-0000-4000-8000-00000000a7e2';
 
 /** Fixed ids, so starting from the starter pyramid on two devices merges instead of duplicating. */
 function starterId(n: number): string {

@@ -83,8 +83,8 @@ function Welcome() {
       <Brand />
       <h1>Build your pyramid from the top down</h1>
       <p>
-        One goal at the top. Below it the areas, objectives and initiatives that get you there, and at the
-        bottom the tasks you do today. Every task shows what it is for.
+        One goal at the top. Below it the objectives and initiatives that get you there, and at the bottom
+        the tasks you do today. Every task shows what it is for.
       </p>
       <button type="button" className="btn btn-primary btn-big" onClick={() => store.seedStarter()}>
         Start with a starter pyramid

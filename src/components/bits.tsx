@@ -79,14 +79,6 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   goal: <path d="M3 20 9.5 9l3.5 5.5 2.5-3.5L21 20H3ZM9.5 9V3.5l4.2 1.7-4.2 1.7" />,
-  area: (
-    <>
-      <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" />
-      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
-      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" />
-      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
-    </>
-  ),
   objective: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -141,8 +133,7 @@ export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; s
 }
 
 /**
- * One picture per level of the pyramid: a summit for a goal, a set of fields for an area,
- * a target for an objective, a bolt for an initiative, a ticked box for a task.
+ * One picture per level of the pyramid: a summit for the goal, a target for an objective, a bolt for an initiative, a ticked box for a task.
  */
 export function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
   return (

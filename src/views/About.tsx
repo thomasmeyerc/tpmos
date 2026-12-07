@@ -4,20 +4,16 @@ import { ViewHead } from './ViewHead';
 
 const LEVELS: Record<Kind, { what: string; example: string }> = {
   goal: {
-    what: 'The outcome you want. The top goal is the reason for everything below it. A goal can also sit inside an area when that part of life has an aim of its own.',
-    example: 'Happy life, and below Wealth: Current job',
-  },
-  area: {
-    what: 'A lasting part of life that never finishes. Areas keep the pyramid balanced: you can see at a glance which one gets all the attention and which gets none.',
-    example: 'Health, Wealth, Happiness',
+    what: 'The one outcome you want from life. There is only one goal, at the top, and it is the reason for everything below it.',
+    example: 'Happy life',
   },
   objective: {
-    what: 'A result that shows the goal is being reached. It should be clear when it is achieved, and it usually has an end date.',
-    example: 'Cut the time spent on monthly reporting in half',
+    what: 'A result that shows the goal is being reached. A big objective can hold smaller ones, so it can be split until each part is clear enough to act on.',
+    example: 'Success in current job, and inside it: Get a hub up and running',
   },
   initiative: {
-    what: 'A project that moves an objective forward. It has a start and an end, and it is made of tasks.',
-    example: 'Automate the monthly KPI report',
+    what: 'A project that moves an objective forward. It has a start and an end, and it is made of tasks. A large initiative can hold smaller ones.',
+    example: 'Find alternatives to ARCO',
   },
   task: {
     what: 'One action you can finish in a sitting. Tasks are the only things you tick off. In the pyramid, a task is always there to move something above it forward.',
@@ -94,7 +90,7 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
   {
     icon: 'habit',
     title: 'Habits',
-    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. A standard, like “No phone at dinner”, never finishes and is rated instead. Habits can sit in the pyramid (Running under Health) or on their own, and they live in Habits, not in To do.',
+    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. A standard, like “No phone at dinner”, never finishes and is rated instead. Habits can sit in the pyramid (a long run under Run a half marathon) or on their own, and they live in Habits, not in To do.',
     example: 'Stretch every morning, long run every week',
   },
 ];
@@ -102,8 +98,6 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
 /** One branch from top to bottom, as it looks in the Pyramid. The top is your one life goal, by name. */
 const LADDER: { kind: Kind; label?: string }[] = [
   { kind: 'goal', label: 'Happy life' },
-  { kind: 'area' },
-  { kind: 'goal' },
   { kind: 'objective' },
   { kind: 'initiative' },
   { kind: 'task' },
@@ -120,7 +114,7 @@ function PyramidFigure() {
         </div>
         <ol className="pyrfig-bars">
           {LADDER.map((r, i) => (
-            <li key={i} style={{ width: `${34 + i * 13}%` }}>
+            <li key={i} style={{ width: `${46 + i * 18}%` }}>
               <KindIcon kind={r.kind} size={17} />
               {r.label ?? KIND_LABEL[r.kind]}
             </li>
@@ -134,7 +128,7 @@ function PyramidFigure() {
       <figcaption>
         Read down to plan: each level says <em>how</em> the one above it gets done. Read up to check: each level says{' '}
         <em>why</em> the one below it matters. At the top sits Happy life, the one goal everything
-        serves. Each area below it can hold goals of its own. Finished tasks fill the progress bars all the way to the top.
+        serves. Finished tasks fill the progress bars all the way to the top.
       </figcaption>
     </figure>
   );
@@ -154,7 +148,7 @@ export function About() {
       <PyramidFigure />
 
       <section className="section">
-        <h2 className="about-h">The five levels</h2>
+        <h2 className="about-h">The four levels</h2>
         <dl className="levels">
           {KINDS.map((k) => (
             <div key={k} className="level">
@@ -171,8 +165,9 @@ export function About() {
         </dl>
         <p>
           Under each item you can add anything of a lower level, so a branch can be as deep or as shallow as it
-          needs: a task can sit straight under a goal. Areas are the one exception, because a part of life can have
-          goals of its own, like Current job under Wealth. To change the level of an item, tap its icon.
+          needs: a task can sit straight under an objective. An objective can also hold smaller objectives, and an
+          initiative smaller initiatives. To change the level of an item, tap its icon. The Pyramid outline starts
+          below the goal; the Map shows the goal on top.
         </p>
       </section>
 
@@ -242,7 +237,7 @@ export function About() {
         <p>
           For things that never finish, like “Don’t snack on weekdays”. Make an item ongoing in its details: it then
           has no end and no status. You rate how it is going instead. An ongoing task is a standard and is listed in
-          Habits; an ongoing objective or area stays in the pyramid.
+          Habits; an ongoing objective or initiative stays in the pyramid.
         </p>
         <div className="ratescale" aria-hidden="true">
           {RATINGS.map((r) => (

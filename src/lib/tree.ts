@@ -137,9 +137,7 @@ export function defaultChildKind(parent: Item | null): Kind {
   if (!parent) return 'task';
   switch (parent.kind) {
     case 'goal':
-      return parent.parentId === null ? 'area' : 'objective';
-    case 'area':
-      return 'goal';
+      return 'objective';
     case 'objective':
       return 'initiative';
     default:
@@ -288,7 +286,7 @@ export interface Row {
   hasChildren: boolean;
 }
 
-/** True when the outline leaves out the one top goal and starts at the areas below it. */
+/** True when the outline leaves out the one top goal and starts at the objectives below it. */
 export function topSkipped(ix: Index, scopeId: string | null): boolean {
   const scope = scopeId ? ix.byId.get(scopeId) : undefined;
   const top = scope ? [scope] : roots(ix);
@@ -305,7 +303,7 @@ export function visibleRows(
   /** Sorts each set of siblings; without it the pyramid's own order is kept. */
   order: ((a: Item, b: Item) => number) | null = null,
   /**
-   * Leave out the one top goal and start at the level below it (the areas). The top goal is
+   * Leave out the one top goal and start at the level below it. The top goal is
    * the reason for everything, so it adds a level of indent without telling anything new.
    * Branches still open as if it were there, so the open-depth setting means the same.
    */

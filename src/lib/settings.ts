@@ -54,7 +54,6 @@ const FIRST_VIEWS: MenuView[] = ['pyramid', 'today', 'timeline', 'review', 'stat
 
 export const DEFAULT_LEVEL_NAMES: Record<Kind, string> = {
   goal: 'Goal',
-  area: 'Area',
   objective: 'Objective',
   initiative: 'Initiative',
   task: 'Task',
@@ -96,7 +95,12 @@ function load(): Settings {
   } catch {
     // Settings are a convenience; defaults are used without them.
   }
-  const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES, ...(saved.levelNames ?? {}) } };
+  const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES } };
+  // Only the levels that exist; a name kept from a removed level (Area) is dropped.
+  for (const k of Object.keys(DEFAULT_LEVEL_NAMES) as Kind[]) {
+    const v = (saved.levelNames as Partial<Record<Kind, string>> | undefined)?.[k];
+    if (typeof v === 'string') s.levelNames[k] = v;
+  }
   s.pinOrder = Array.isArray(s.pinOrder) ? s.pinOrder.filter((x) => typeof x === 'string') : [];
   s.menu = (Array.isArray(s.menu) ? s.menu : DEFAULTS.menu).filter((v) => MENU_VIEWS.includes(v));
   // A view added in a newer version appears once, right after its neighbour in the default order.

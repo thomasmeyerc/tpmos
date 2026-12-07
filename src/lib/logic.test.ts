@@ -10,7 +10,7 @@ import { habitItems, inbox, isChore, isHabit, pathOf, progress, rollForward, roo
 import { habitStats, periodsBetween } from './habits';
 import { childKinds, parentKinds, type Item, type LogEntry, type Note } from './types';
 import { backspaceAtStart, newBlock, numbering, parseLine, pasteLines, shortcut, splitBlock } from './notes';
-import { kindBlocked } from './store';
+import { kindBlocked, logsFor } from './store';
 
 /** A store whose clock only moves when the test says so. */
 function device(startMs = Date.parse('2026-12-02T09:00:00Z')) {
@@ -78,7 +78,8 @@ describe('pyramid', () => {
     const { store, tick } = device();
     store.seedStarter();
     const job = [...store.items.values()].find((i) => i.title === 'Current job')!;
-    const objective = store.createItem({ title: 'Cut reporting time', parentId: job.id });
+    // Current job is an objective; this one is a smaller objective inside it.
+    const objective = store.createItem({ title: 'Cut reporting time', parentId: job.id, kind: 'objective' });
     const initiative = store.createItem({ title: 'Automate reports', parentId: objective.id });
     const t1 = store.createItem({ title: 'Check October report', parentId: initiative.id });
     const t2 = store.createItem({ title: 'Check November report', parentId: initiative.id });
@@ -453,14 +454,14 @@ describe('statistics', () => {
 });
 
 describe('types of item', () => {
-  it('offers only lower levels under an item, plus goals under an area', () => {
-    expect(childKinds('goal')).toEqual(['area', 'objective', 'initiative', 'task']);
-    expect(childKinds('area')).toEqual(['goal', 'objective', 'initiative', 'task']);
-    expect(childKinds('objective')).toEqual(['initiative', 'task']);
-    expect(childKinds('initiative')).toEqual(['task']);
+  it('offers lower levels under an item, and smaller objectives and initiatives; never a second goal', () => {
+    expect(childKinds('goal')).toEqual(['objective', 'initiative', 'task']);
+    expect(childKinds('objective')).toEqual(['objective', 'initiative', 'task']);
+    expect(childKinds('initiative')).toEqual(['initiative', 'task']);
     expect(childKinds('task')).toEqual([]);
-    expect(parentKinds('goal')).toEqual(['area']);
-    expect(parentKinds('task')).toEqual(['goal', 'area', 'objective', 'initiative']);
+    expect(parentKinds('goal')).toEqual([]);
+    expect(parentKinds('objective')).toEqual(['goal', 'objective']);
+    expect(parentKinds('task')).toEqual(['goal', 'objective', 'initiative']);
   });
 
   it('changes the type of an item, except where it would break the pyramid', () => {
@@ -468,11 +469,12 @@ describe('types of item', () => {
     store.seedStarter();
     const find = (t: string) => [...store.items.values()].find((i) => i.title === t)!;
     const job = find('Current job');
-    expect(store.setKind(job.id, 'objective')).toBe(true);
-    expect(store.items.get(job.id)!.kind).toBe('objective');
+    expect(store.setKind(job.id, 'initiative')).toBe(true);
+    expect(store.items.get(job.id)!.kind).toBe('initiative');
+    expect(store.setKind(job.id, 'goal')).toBe(false);
     expect(kindBlocked(store.ix, find('Wealth'), 'task')).toMatch(/items below/);
     expect(store.setKind(find('Wealth').id, 'task')).toBe(false);
-    expect(store.setKind(find('Happy life').id, 'area')).toBe(false);
+    expect(store.setKind(find('Happy life').id, 'objective')).toBe(false);
     const loose = store.createItem({ title: 'Loose', parentId: null });
     expect(store.setKind(loose.id, 'initiative')).toBe(true);
   });
@@ -604,7 +606,7 @@ describe('drag and drop', () => {
     expect(store.placeItem(job.id, a.id, 0)).toBe(false); // into its own branch
     expect(store.placeItem(a.id, a.id, 0)).toBe(false); // into itself
     expect(store.placeItem(a.id, null, 0)).toBe(false); // non-goal to the top
-    expect(store.placeItem(job.id, null, 1)).toBe(true); // a goal may go to the top
+    expect(store.placeItem(job.id, null, 1)).toBe(false); // only the one goal sits at the top
   });
 });
 
@@ -779,7 +781,7 @@ describe('recently deleted', () => {
   it('brings back a whole deleted pyramid, and only what went with it', () => {
     const { store, tick } = device();
     const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
-    const area = store.createItem({ title: 'Health', parentId: top.id, kind: 'area' });
+    const area = store.createItem({ title: 'Health', parentId: top.id, kind: 'objective' });
     const task = store.createItem({ title: 'Run', parentId: area.id, kind: 'task' });
     const old = store.createItem({ title: 'Old task', parentId: area.id, kind: 'task' });
     tick();
@@ -819,13 +821,99 @@ describe('recently deleted', () => {
 });
 
 describe('outline without the top goal', () => {
-  it('starts at the areas, and a finished top goal still hides its branch', () => {
+  it('starts below the top goal, and a finished top goal still hides its branch', () => {
     const { store } = device();
     const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
-    store.createItem({ title: 'Health', parentId: top.id, kind: 'area' });
+    store.createItem({ title: 'Health', parentId: top.id, kind: 'objective' });
     const open = (i: Item) => i.status !== 'done';
     expect(visibleRows(store.ix, null, () => true, open, null, true).map((r) => [r.item.title, r.depth])).toEqual([['Health', 0]]);
     store.setStatus(top.id, 'done');
     expect(visibleRows(store.ix, null, () => true, open, null, true)).toEqual([]);
+  });
+});
+
+describe('moving to one goal without areas', () => {
+  /** A pyramid as it looked with areas, built without running the move. */
+  function oldPyramid(store: Store) {
+    const mk = (title: string, kind: string, parentId: string | null, extra: Partial<Item> = {}) =>
+      store.createItem({ title, parentId, kind: kind as Item['kind'], ...extra });
+    const top = mk('Happy life', 'goal', null);
+    const health = mk('Health', 'area', top.id, { pinned: true });
+    const wealth = mk('Wealth', 'area', top.id);
+    const run = mk('Run a marathon', 'goal', health.id);
+    const read = mk('Read 20 pages', 'task', health.id);
+    const job = mk('Success in current job', 'goal', wealth.id);
+    const hub = mk('Get a hub up and running', 'goal', job.id);
+    const arco = mk('Find alternatives to ARCO', 'objective', hub.id);
+    const survey = mk('Customer survey', 'initiative', arco.id);
+    const task = mk('Call ARCO', 'task', arco.id);
+    return { top, health, wealth, run, read, job, hub, arco, survey, task };
+  }
+  const kindOf = (store: Store, id: string) => store.items.get(id)!.kind;
+
+  it('removes areas, lifts what was in them, and shifts goals and objectives down one level', () => {
+    const { store } = device();
+    const p = oldPyramid(store);
+    store.migrateLevels();
+    expect(store.ix.byId.has(p.health.id)).toBe(false);
+    expect(store.ix.byId.has(p.wealth.id)).toBe(false);
+    // What was in the areas takes their place under the goal, in the same order.
+    expect(store.ix.children.get(p.top.id)!.map((i) => i.title)).toEqual(['Run a marathon', 'Read 20 pages', 'Success in current job']);
+    expect(kindOf(store, p.top.id)).toBe('goal');
+    expect(kindOf(store, p.run.id)).toBe('objective');
+    expect(kindOf(store, p.job.id)).toBe('objective');
+    expect(kindOf(store, p.hub.id)).toBe('objective');
+    expect(kindOf(store, p.arco.id)).toBe('initiative');
+    expect(kindOf(store, p.survey.id)).toBe('initiative');
+    expect(kindOf(store, p.task.id)).toBe('task');
+    expect(pathOf(store.ix, p.task.id).map((i) => i.title)).toEqual([
+      'Happy life',
+      'Success in current job',
+      'Get a hub up and running',
+      'Find alternatives to ARCO',
+      'Call ARCO',
+    ]);
+    // The removed areas are not offered for restore, and a note on the goal says what happened.
+    expect(store.deletedGroups()).toEqual([]);
+    expect(logsFor(store.logs, p.top.id).map((l) => l.text).join()).toMatch(/Areas were removed/);
+  });
+
+  it('never shifts twice, and later only tidies stray areas and goals', () => {
+    const { store } = device();
+    const p = oldPyramid(store);
+    store.migrateLevels();
+    store.migrateLevels();
+    expect(kindOf(store, p.job.id)).toBe('objective');
+    expect(kindOf(store, p.arco.id)).toBe('initiative');
+    // An old version of the app on another device adds an area with a goal in it.
+    const stray = store.createItem({ title: 'Hobbies', parentId: p.top.id, kind: 'area' as Item['kind'] });
+    const goal = store.createItem({ title: 'Learn guitar', parentId: stray.id, kind: 'goal' });
+    store.migrateLevels();
+    expect(store.ix.byId.has(stray.id)).toBe(false);
+    expect(kindOf(store, goal.id)).toBe('objective');
+    expect(store.items.get(goal.id)!.parentId).toBe(p.top.id);
+    expect(kindOf(store, p.job.id)).toBe('objective'); // not shifted again
+    expect(kindOf(store, p.hub.id)).toBe('objective');
+  });
+
+  it('two devices that both move the same old pyramid end up the same after sync', async () => {
+    const server = fakeServer();
+    const a = device();
+    const p = oldPyramid(a.store);
+    await syncOnce(a.store, server.remote);
+    const b = device();
+    await syncOnce(b.store, server.remote); // b has the old pyramid too, not yet moved
+    a.tick();
+    a.store.migrateLevels();
+    b.tick(2000);
+    b.store.migrateLevels();
+    await syncOnce(a.store, server.remote);
+    await syncOnce(b.store, server.remote);
+    await syncOnce(a.store, server.remote);
+    for (const s of [a.store, b.store]) {
+      expect(kindOf(s, p.job.id)).toBe('objective');
+      expect(kindOf(s, p.arco.id)).toBe('initiative');
+      expect(s.ix.byId.has(p.health.id)).toBe(false);
+    }
   });
 });

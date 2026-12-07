@@ -164,7 +164,7 @@ export function JumpDialog({ onClose }: { onClose: () => void }) {
           <input
             ref={input}
             value={query}
-            placeholder="Jump to a goal, area, objective, initiative or task"
+            placeholder="Jump to an objective, initiative or task"
             aria-label="Search the pyramid"
             role="combobox"
             aria-expanded="true"

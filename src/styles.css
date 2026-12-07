@@ -1024,15 +1024,14 @@ h2 {
 }
 
 /* Type follows the place in the pyramid, not the kind: only the top line gets the display
-   font, so a goal under an area never looks bigger than the area itself.
-   Top 17px bold display > areas, goals, objectives 600 > initiatives 500 > tasks 400. */
+   font, so a smaller objective never looks bigger than the one it sits in.
+   Top 17px bold display > objectives 600 > initiatives 500 > tasks 400. */
 .trow-root .trow-title {
   font: 700 calc(17px * var(--ts))/1.2 var(--display);
   letter-spacing: -0.01em;
 }
 
 .trow-goal:not(.trow-root) .trow-title,
-.trow-area .trow-title,
 .trow-objective .trow-title {
   font-weight: 600;
 }
