@@ -258,7 +258,8 @@ test.describe('pyramid outline type', () => {
       const levels = [...byLevel.keys()].sort((a, b) => a - b);
       return levels.slice(1).map((l) => Math.round(byLevel.get(l)! - byLevel.get(l - 1)!));
     });
-    expect(steps.length).toBeGreaterThan(1);
+    // The outline opens two levels (areas and what sits in them), so there is at least one step.
+    expect(steps.length).toBeGreaterThan(0);
     for (const s of steps) expect(s).toBe(16);
   });
 });
@@ -291,10 +292,13 @@ test.describe('Recently deleted', () => {
   test('deleting the whole pyramid can be undone from Settings', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
-    await page.locator('.tree .trow-title', { hasText: 'Happy life' }).first().click();
+    // The top goal is only in the map.
+    await page.getByRole('button', { name: 'Map' }).or(page.getByRole('radio', { name: 'Map' })).first().click();
+    await page.locator('.mblock', { hasText: 'Happy life' }).locator('.mblock-main').click();
     await page.locator('.detail').getByRole('button', { name: 'Delete' }).click();
     await page.locator('.detail').getByRole('button', { name: /^Delete this/ }).click();
-    await expect(page.locator('.tree .trow-title', { hasText: 'Health' })).toHaveCount(0);
+    await expect(page.locator('.mblock')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Outline' }).or(page.getByRole('radio', { name: 'Outline' })).first().click();
 
     await goTo(page, 'Settings');
     const row = page.locator('.deleted-list li', { hasText: 'Happy life' });
@@ -377,6 +381,56 @@ test.describe('Focus order', () => {
     const list = isPhone(page) ? '.scopes' : '.rail';
     await page.locator(`${list} [data-reorder-id]`, { hasText: 'Health' }).click();
     await expect(page.locator(`${list} .scope.is-on`)).toHaveText('Health');
+  });
+});
+
+test.describe('pyramid levels', () => {
+  const openMap = async (page: import('@playwright/test').Page) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByRole('button', { name: 'Map' }).or(page.getByRole('radio', { name: 'Map' })).first().click();
+    await expect(page.locator('.map')).toBeVisible();
+  };
+
+  test('the outline starts at the areas; the top goal is only in the map', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
+    await expect(top).toHaveText([/Health/, /Wealth/, /Happiness/]);
+    await expect(page.locator('.tree .trow-title', { hasText: 'Happy life' })).toHaveCount(0);
+    // Branches open as deep as before: the goals inside the areas are visible.
+    await expect(page.locator('.tree .trow-title', { hasText: 'Current job' })).toBeVisible();
+    await page.getByRole('button', { name: 'Map' }).or(page.getByRole('radio', { name: 'Map' })).first().click();
+    await expect(page.locator('.mblock', { hasText: 'Happy life' })).toBeVisible();
+  });
+
+  test('the map is as tall as it needs, so the page scrolls to the deepest level', async ({ page }) => {
+    await openMap(page);
+    const box = await page.locator('.map').evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
+    expect(box.scroll).toBeLessThanOrEqual(box.client + 1);
+  });
+
+  test('names that do not fit show on hover (Mac) or on a first tap (iPhone)', async ({ page }) => {
+    await openMap(page);
+    const peek = page.locator('.mpeek');
+    const bead = page.locator('.bead').first();
+    const name = (await bead.getAttribute('aria-label'))!.split(',')[0];
+    if (isPhone(page)) {
+      await bead.tap();
+      await expect(peek).toHaveText(name);
+      await expect(page.locator('.detail')).toHaveCount(0);
+      await bead.tap();
+      await expect(page.locator('.detail')).toBeVisible();
+    } else {
+      await bead.hover();
+      await expect(peek).toHaveText(name);
+      // A block whose name is cut short shows it in full.
+      const cut = page.locator('.mblock', { hasText: 'Make monthly' });
+      await cut.hover();
+      await expect(peek).toHaveText('Make monthly reporting take one hour instead of one day');
+      await page.mouse.move(0, 0);
+      await expect(peek).toHaveCount(0);
+    }
   });
 });
 

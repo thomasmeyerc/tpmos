@@ -2886,14 +2886,37 @@ kbd {
 }
 
 .map {
-  overflow: auto;
-  max-height: calc(100dvh - 250px);
-  overscroll-behavior: contain;
+  /* Grows to its full height, so the page scrolls down to the deepest level; only wide maps scroll sideways. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   background: var(--paper);
 }
 
 .map-canvas {
   position: relative;
+}
+
+/* The full name of a block or task whose name does not fit. */
+.mpeek {
+  position: absolute;
+  z-index: 5;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+.mpeek.is-below {
+  transform: translate(-50%, 0);
 }
 
 .mblock {

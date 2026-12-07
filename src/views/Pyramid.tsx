@@ -4,7 +4,7 @@ import { AddMenu, KindMenu } from '../components/Menus';
 import { NewItemDialog } from '../components/NewItemDialog';
 import { RatingBadge } from '../components/Rating';
 import { dateRange } from '../lib/dates';
-import { isOpen, pathOf, progress, visibleRows } from '../lib/tree';
+import { isOpen, pathOf, progress, topSkipped, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
 import { Graph } from './Graph';
@@ -30,6 +30,8 @@ export function Pyramid() {
   const settings = useSettings();
   /** Branches open as deep as set in Settings, until the user opens or closes them. */
   const isExpanded = (id: string, depth: number) => expanded[id] ?? depth < settings.openDepth;
+  // The one top goal is left out of the outline (it stays in the map), so rows start one level down.
+  const lift = topSkipped(ix, scopeId) ? 1 : 0;
   const f = useFilter('pyramid');
   const filtering = isFiltering(f);
   const now = today();
@@ -49,6 +51,7 @@ export function Pyramid() {
           (!tf || tf.keep.has(i.id)) &&
           (showClosed || f.states.length > 0 || isOpen(i) || i.id === scopeId),
         order,
+        true,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ix, scopeId, expanded, showClosed, settings.openDepth, tf, order],
@@ -61,7 +64,7 @@ export function Pyramid() {
   while (addAfter >= 0 && addAfter + 1 < rows.length && rows[addAfter + 1].depth > rows[addParent].depth) addAfter++;
 
   const startAdding = (item: Item, depth: number, kind: Kind) => {
-    if (!isExpanded(item.id, depth)) setExpanded(item.id, true);
+    if (!isExpanded(item.id, depth + lift)) setExpanded(item.id, true);
     setAdding({ id: item.id, kind });
   };
 
@@ -133,7 +136,7 @@ export function Pyramid() {
         )}
         <div className="sheet tree" role="tree" data-scroll-x>
           {rows.flatMap(({ item, depth, hasChildren }, i) => {
-            const open = tf ? true : isExpanded(item.id, depth);
+            const open = tf ? true : isExpanded(item.id, depth + lift);
             const isTask = item.kind === 'task';
             const dates = dateRange(item.start, item.end);
             const row = (

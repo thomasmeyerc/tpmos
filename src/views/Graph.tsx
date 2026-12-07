@@ -57,6 +57,39 @@ export function Graph({
   const summary = useMemo(() => mapSummary(layout, now), [layout, now]);
   const frame = useRef<HTMLDivElement>(null);
   const [frameWidth, setFrameWidth] = useState(0);
+  /**
+   * The name shown above a block or task square whose name does not fit. On a Mac it follows the
+   * mouse; on iPhone, where nothing hovers, the first tap shows it and a second tap opens the item.
+   */
+  const [peek, setPeek] = useState<{ id: string; title: string; x: number; y: number; below: boolean } | null>(null);
+  const touch = useRef(false);
+
+  const show = (id: string, title: string, el: HTMLElement) => {
+    const canvas = el.closest('.map-canvas')!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const below = r.top - canvas.top < 30;
+    setPeek({ id, title: title || 'Untitled', x: r.left - canvas.left + r.width / 2, y: below ? r.bottom - canvas.top + 6 : r.top - canvas.top - 6, below });
+  };
+  /** A block's name needs showing when it is left out or cut short. */
+  const hidden = (el: HTMLElement) => {
+    const t = el.querySelector<HTMLElement>('.mblock-title');
+    return !t || t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1;
+  };
+  /** On touch, the first tap on something with a hidden name shows it instead of opening. */
+  const firstTap = (id: string, title: string, el: HTMLElement, needs: boolean) => {
+    if (!touch.current || !needs || peek?.id === id) return false;
+    show(id, title, el);
+    return true;
+  };
+
+  useEffect(() => {
+    if (!peek) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.mblock')) setPeek(null);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [peek]);
 
   useEffect(() => {
     const el = frame.current;
@@ -121,8 +154,21 @@ export function Graph({
                 }${item.kind === 'goal' ? ' is-goal' : ''}`}
                 style={{ left: GAP + x * unit, top: GAP + depth * (ROW + ROW_GAP), width: px, height: ROW }}
                 onDoubleClick={() => zoomable && setScope(item.id)}
+                onPointerDown={(e) => (touch.current = e.pointerType !== 'mouse')}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse' && hidden(e.currentTarget)) show(item.id, item.title, e.currentTarget);
+                }}
+                onPointerLeave={(e) => e.pointerType === 'mouse' && setPeek(null)}
               >
-                <button type="button" className="mblock-main" title={describe(item, now)} onClick={() => openItem(item.id)}>
+                <button
+                  type="button"
+                  className="mblock-main"
+                  aria-label={describe(item, now)}
+                  onClick={(e) => {
+                    const block = e.currentTarget.parentElement!;
+                    if (!firstTap(item.id, item.title, block, hidden(block))) openItem(item.id);
+                  }}
+                >
                   <span className="mblock-head">
                     <KindIcon kind={item.kind} size={size === 'l' ? 16 : 14} />
                     {size !== 's' && <span className="mblock-title">{item.title || 'Untitled'}</span>}
@@ -150,7 +196,7 @@ export function Graph({
                     </span>
                   )}
                 </button>
-                {shown.length > 0 && size !== 's' && (
+                {shown.length > 0 && (
                   <span className="beads">
                     {shown.map((t) => {
                       const st = taskState(t, now);
@@ -161,9 +207,18 @@ export function Graph({
                           className={`bead bead-${st}${t.ongoing && t.rating ? ` rate-${t.rating}` : ''}${
                             highlight && !highlight.keep.has(t.id) ? ' is-dim' : ''
                           }`}
-                          title={`${t.title} (${TASK_LABEL[st].toLowerCase()})`}
                           aria-label={`${t.title}, ${TASK_LABEL[st].toLowerCase()}`}
-                          onClick={() => openItem(t.id)}
+                          onPointerEnter={(e) => e.pointerType === 'mouse' && show(t.id, t.title, e.currentTarget)}
+                          onPointerLeave={(e) => {
+                            if (e.pointerType !== 'mouse') return;
+                            // Back on the block: its own name again, if it needs one.
+                            const block = e.currentTarget.closest<HTMLElement>('.mblock')!;
+                            if (hidden(block)) show(item.id, item.title, block);
+                            else setPeek(null);
+                          }}
+                          onClick={(e) => {
+                            if (!firstTap(t.id, t.title, e.currentTarget, true)) openItem(t.id);
+                          }}
                         />
                       );
                     })}
@@ -184,6 +239,15 @@ export function Graph({
               </div>
             );
           })}
+          {peek && (
+            <div
+              className={`mpeek${peek.below ? ' is-below' : ''}`}
+              role="tooltip"
+              style={{ left: Math.min(Math.max(peek.x, 90), width - 90), top: peek.y }}
+            >
+              {peek.title}
+            </div>
+          )}
         </div>
       </div>
 
@@ -211,7 +275,8 @@ export function Graph({
           ))}
         </ul>
         <p className="hint">
-          Wider blocks hold more open work. Click a block for its details; use the magnifier, or double-click, to zoom in.
+          Wider blocks hold more open work. Point at a block or square to see its name (on iPhone, tap it once; tap
+          again to open). Click a block for its details; use the magnifier, or double-click, to zoom in.
         </p>
       </div>
     </>

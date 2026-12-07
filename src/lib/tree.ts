@@ -288,6 +288,14 @@ export interface Row {
   hasChildren: boolean;
 }
 
+/** True when the outline leaves out the one top goal and starts at the areas below it. */
+export function topSkipped(ix: Index, scopeId: string | null): boolean {
+  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
+  const top = scope ? [scope] : roots(ix);
+  // Several top goals (or a focus further down) keep their own row, so nothing gets mixed up.
+  return top.length === 1 && top[0].kind === 'goal' && top[0].parentId === null;
+}
+
 /** The pyramid as visible rows, honouring which branches are expanded. */
 export function visibleRows(
   ix: Index,
@@ -296,19 +304,28 @@ export function visibleRows(
   keep: (item: Item) => boolean = () => true,
   /** Sorts each set of siblings; without it the pyramid's own order is kept. */
   order: ((a: Item, b: Item) => number) | null = null,
+  /**
+   * Leave out the one top goal and start at the level below it (the areas). The top goal is
+   * the reason for everything, so it adds a level of indent without telling anything new.
+   * Branches still open as if it were there, so the open-depth setting means the same.
+   */
+  skipTop = false,
 ): Row[] {
   const rows: Row[] = [];
+  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
+  const top = scope ? [scope] : roots(ix);
+  const skip = skipTop && topSkipped(ix, scopeId);
+  const shift = skip ? 1 : 0;
   const walk = (list: Item[], depth: number) => {
     if (depth > 64) return;
     for (const item of order ? [...list].sort(order) : list) {
       if (!keep(item)) continue;
       const kids = childrenOf(ix, item.id);
       rows.push({ item, depth, hasChildren: kids.some(keep) });
-      if (kids.length && expanded(item.id, depth)) walk(kids, depth + 1);
+      if (kids.length && expanded(item.id, depth + shift)) walk(kids, depth + 1);
     }
   };
-  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
-  walk(scope ? [scope] : roots(ix), 0);
+  walk(skip ? childrenOf(ix, top[0].id) : top, 0);
   return rows;
 }
 
