@@ -29,7 +29,6 @@ export interface ItemFilter {
   ratings: number[];
   /** Only ongoing items whose rating is due for a check-in. */
   checkIn: boolean;
-  pinned: boolean;
   repeating: boolean;
   withNotes: boolean;
   sort: SortKey;
@@ -44,7 +43,6 @@ export const EMPTY_FILTER: ItemFilter = {
   dates: 'any',
   ratings: [],
   checkIn: false,
-  pinned: false,
   repeating: false,
   withNotes: false,
   sort: 'manual',
@@ -59,7 +57,6 @@ export function activeCount(f: ItemFilter): number {
     (f.dates !== 'any' ? 1 : 0) +
     (f.ratings.length ? 1 : 0) +
     Number(f.checkIn) +
-    Number(f.pinned) +
     Number(f.repeating) +
     Number(f.withNotes)
   );
@@ -105,7 +102,6 @@ export function matches(i: Item, f: ItemFilter, now: Day): boolean {
   if (!dateMatch(i, f.dates, now)) return false;
   if (f.ratings.length && !(i.ongoing && i.rating && f.ratings.includes(i.rating))) return false;
   if (f.checkIn && !(i.ongoing && needsCheckIn(i, now))) return false;
-  if (f.pinned && !i.pinned) return false;
   if (f.repeating && !i.repeat) return false;
   if (f.withNotes && !i.notes.trim()) return false;
   return true;

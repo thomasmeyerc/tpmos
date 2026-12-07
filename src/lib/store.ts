@@ -149,7 +149,7 @@ export class Store {
       const lifted = p === null ? [] : areas.filter((a) => a.parentId === null && home(a) === p);
       flatten([...before, ...lifted]).forEach((i, n) => put(i, { parentId: p, sort: n }));
     }
-    for (const a of areas) put(a, { deleted: true, pinned: false });
+    for (const a of areas) put(a, { deleted: true });
 
     const items = [...changed.values()].map((next) => this.touch(this.items.get(next.id)!, next));
     const logs: LogEntry[] = [];
@@ -182,7 +182,6 @@ export class Store {
       end: null,
       planned: null,
       repeat: null,
-      pinned: false,
       sort: nextSort(this.ix, input.parentId),
       createdAt: stamp,
       updatedAt: stamp,
@@ -480,7 +479,7 @@ export class Store {
   /** A first pyramid to edit, so the app does not open empty. */
   seedStarter() {
     const stamp = this.clock().toISOString();
-    const make = (n: number, parent: number | null, kind: Kind, title: string, sort: number, pinned = false): Item => ({
+    const make = (n: number, parent: number | null, kind: Kind, title: string, sort: number): Item => ({
       id: starterId(n),
       parentId: parent === null ? null : starterId(parent),
       kind,
@@ -491,7 +490,6 @@ export class Store {
       end: null,
       planned: null,
       repeat: null,
-      pinned,
       sort,
       createdAt: stamp,
       updatedAt: stamp,
@@ -505,7 +503,7 @@ export class Store {
       make(4, 1, 'objective', 'Happiness', 2),
       make(5, 3, 'objective', 'Career development', 0),
       make(6, 3, 'objective', 'Job search', 1),
-      make(7, 3, 'objective', 'Current job', 2, true),
+      make(7, 3, 'objective', 'Current job', 2),
     ].filter((r) => !this.items.has(r.id));
     this.commit({ items: rows });
   }

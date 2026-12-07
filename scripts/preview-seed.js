@@ -5,9 +5,9 @@ async () => {
   const day = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
   const iso = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return d.toISOString(); };
   let n = 0; const items = [];
-  const mk = (id, parentId, kind, title, extra = {}) => { items.push({ id, parentId, kind, title, notes: '', status: 'todo', start: null, end: null, planned: null, repeat: null, pinned: false, sort: n++, createdAt: iso(-30), updatedAt: iso(-1), completedAt: null, deleted: false, ...extra }); };
+  const mk = (id, parentId, kind, title, extra = {}) => { items.push({ id, parentId, kind, title, notes: '', status: 'todo', start: null, end: null, planned: null, repeat: null, sort: n++, createdAt: iso(-30), updatedAt: iso(-1), completedAt: null, deleted: false, ...extra }); };
   mk('g1', null, 'goal', 'Happy life', { status: 'active' });
-  mk('a1', 'g1', 'objective', 'Health', { status: 'active', pinned: true });
+  mk('a1', 'g1', 'objective', 'Health', { status: 'active' });
   mk('a2', 'g1', 'objective', 'Wealth', { status: 'active' });
   mk('a3', 'g1', 'objective', 'Happiness', { status: 'todo' });
   mk('h1', 'a1', 'objective', 'Run a half marathon in May', { status: 'active', start: day(-40), end: day(160) });
@@ -16,7 +16,7 @@ async () => {
   mk('w1', 'a2', 'objective', 'Career development', { status: 'active' });
   mk('w1t1', 'w1', 'task', 'Finish the negotiation course', { status: 'dropped' });
   mk('w2', 'a2', 'objective', 'Job search', { status: 'todo' });
-  mk('w3', 'a2', 'objective', 'Current job', { status: 'active', pinned: true, start: day(-60), end: day(300) });
+  mk('w3', 'a2', 'objective', 'Current job', { status: 'active', start: day(-60), end: day(300) });
   mk('o1', 'w3', 'initiative', 'Raise customer satisfaction to 90%', { status: 'active', start: day(-45), end: day(120) });
   mk('i1', 'o1', 'initiative', 'Customer feedback survey', { status: 'active', start: day(-45), end: day(20) });
   mk('i1t1', 'i1', 'task', 'Analyse the October survey answers', { status: 'done', completedAt: iso(0) });

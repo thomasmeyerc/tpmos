@@ -18,8 +18,6 @@ export interface Item {
   /** The day I intend to work on it. Drives the Today view. */
   planned: Day | null;
   repeat: Repeat | null;
-  /** Shown as a focus shortcut. */
-  pinned: boolean;
   /** An objective or initiative that runs without an end, so it is rated rather than finished. Never a task. */
   ongoing?: boolean;
   /** How an ongoing item is going, 1 (struggling) to 5 (excellent). */

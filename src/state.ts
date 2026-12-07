@@ -40,8 +40,6 @@ export type View = 'pyramid' | 'today' | 'habits' | 'timeline' | 'stats' | 'note
 
 export interface Ui {
   view: View;
-  /** The branch every view is limited to. null = the whole pyramid. */
-  scopeId: string | null;
   /** The item open in the detail panel. */
   selectedId: string | null;
   /** Branches the user opened or closed by hand; anything else follows the default. */
@@ -70,7 +68,6 @@ function load(): Ui {
   const start = getSettings().startView;
   const base: Ui = {
     view: 'pyramid',
-    scopeId: null,
     selectedId: null,
     expanded: {},
     pyramidMode: 'outline',
@@ -85,6 +82,8 @@ function load(): Ui {
     if (saved.view === 'review' || saved.view === 'inbox') saved.view = 'pyramid';
     // The Map was replaced by the stacked pyramid.
     if (saved.pyramidMode === 'graph') saved.pyramidMode = 'stack';
+    // Focus was removed; a saved focus is forgotten.
+    delete saved.scopeId;
     return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}) };
   } catch {
     return base;
@@ -101,7 +100,6 @@ function setUi(patch: Partial<Ui>) {
       KEY,
       JSON.stringify({
         view: ui.view,
-        scopeId: ui.scopeId,
         expanded: ui.expanded,
         pyramidMode: ui.pyramidMode,
         noteId: ui.noteId,
@@ -140,7 +138,6 @@ export const takeSyncWanted = () => {
   return w;
 };
 export const openItem = (id: string | null) => setUi({ selectedId: id });
-export const setScope = (scopeId: string | null) => setUi({ scopeId });
 export const setPyramidMode = (pyramidMode: Ui['pyramidMode']) => setUi({ pyramidMode });
 export const openNote = (noteId: string | null) => setUi({ noteId });
 export const setNoteSort = (noteSort: Ui['noteSort']) => setUi({ noteSort });

@@ -58,15 +58,13 @@ function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<st
   );
 }
 
-function AddHabit({ scope }: { scope: Item | undefined }) {
+function AddHabit() {
   const [title, setTitle] = useState('');
   const [freq, setFreq] = useState<Repeat>('daily');
   const submit = () => {
     const t = title.trim();
     if (!t) return;
-    // Inside a focus, a new habit belongs to that branch; otherwise it stands on its own.
-    const parentId = scope && scope.kind !== 'task' ? scope.id : null;
-    store.createItem({ title: t, parentId, kind: 'task', repeat: freq, planned: today() });
+    store.createItem({ title: t, parentId: null, kind: 'task', repeat: freq, planned: today() });
     setTitle('');
   };
   return (
@@ -103,10 +101,9 @@ function AddHabit({ scope }: { scope: Item | undefined }) {
 /** Habits: the things that repeat in the background, ticked off to build streaks. They stay out of To do. */
 export function Habits() {
   const { ix, logs } = useData();
-  const { scopeId } = useUi();
   const { weekStartsOn } = useSettings();
   const now = today();
-  const all = useMemo(() => habitItems(ix, scopeId, true), [ix, scopeId]);
+  const all = useMemo(() => habitItems(ix, true), [ix]);
   const repeating = all.filter((h) => h.status !== 'dropped');
   const paused = all.filter((h) => h.status === 'dropped');
   const stats = useMemo(() => new Map(repeating.map((h) => [h.id, habitStats(h, logs.values(), now)])), [repeating, logs, now]);
@@ -136,7 +133,7 @@ export function Habits() {
         }
       />
 
-      <AddHabit scope={scopeId ? ix.byId.get(scopeId) : undefined} />
+      <AddHabit />
 
       {repeating.length > 0 && (
         <div className={`hhero${allDone ? ' is-all-done' : ''}`}>

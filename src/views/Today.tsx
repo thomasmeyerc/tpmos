@@ -3,9 +3,9 @@ import { Empty, QuickAdd } from '../components/bits';
 import { MovePicker } from '../components/MovePicker';
 import { RowList, TaskRow } from '../components/TaskRow';
 import { dayOf, today } from '../lib/dates';
-import { attentionDay, inScope, isHabit, needsAttention, parentOf, todoTasks } from '../lib/tree';
+import { attentionDay, isHabit, needsAttention, parentOf, todoTasks } from '../lib/tree';
 import type { Item } from '../lib/types';
-import { store, useData, useSettings, useUi } from '../state';
+import { store, useData, useSettings } from '../state';
 import { ViewHead } from '../components/ViewHead';
 
 type Show = 'all' | 'goals' | 'chores';
@@ -25,14 +25,13 @@ function loadShow(): Show {
 const isGoalTask = (ix: Parameters<typeof parentOf>[0], t: Item) => parentOf(ix, t) !== null;
 
 /**
- * To do: one plain list of every open task in the focus, with a field to add a new one and a
+ * To do: one plain list of every open task, with a field to add a new one and a
  * box to tick each off. Tasks for the pyramid and chores share the list; habits have their own
  * view. The tasks the badge counts (planned or due by today) are on top and marked in the same
  * colour, then the other dated tasks, earliest day first, then the rest.
  */
 export function Today() {
   const { ix } = useData();
-  const { scopeId } = useUi();
   const { showDoneToday } = useSettings();
   const now = today();
   const [showDone, setShowDone] = useState(false);
@@ -49,14 +48,14 @@ export function Today() {
 
   const open = useMemo(
     () =>
-      todoTasks(ix, scopeId).sort(
+      todoTasks(ix).sort(
         (a, b) =>
           Number(needsAttention(b, now)) - Number(needsAttention(a, now)) ||
           (attentionDay(a) ?? '9999').localeCompare(attentionDay(b) ?? '9999') ||
           a.sort - b.sort ||
           a.createdAt.localeCompare(b.createdAt),
       ),
-    [ix, scopeId, now],
+    [ix, now],
   );
   const goals = open.filter((t) => isGoalTask(ix, t));
   const chores = open.filter((t) => t.chore);
@@ -73,11 +72,10 @@ export function Today() {
             !isHabit(it) &&
             !!it.completedAt &&
             dayOf(it.completedAt) === now &&
-            (parentOf(ix, it) === null || inScope(ix, it, scopeId)) &&
             (show === 'all' || (show === 'chores' ? !!it.chore : isGoalTask(ix, it))),
         )
         .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')),
-    [ix, scopeId, now, show],
+    [ix, now, show],
   );
 
   const counts: Record<Show, number> = { all: open.length, goals: goals.length, chores: chores.length };
@@ -102,13 +100,8 @@ export function Today() {
             store.createItem({ title: title.trim(), parentId: null, kind: 'task', chore: true });
             return;
           }
-          // A task for the goals needs a place: inside the focus, or chosen right away.
-          const scope = scopeId ? ix.byId.get(scopeId) : undefined;
-          if (scope && scope.kind !== 'task') {
-            store.createItem({ title: title.trim(), parentId: scope.id, kind: 'task' });
-          } else {
-            setFiling(store.createItem({ title: title.trim(), parentId: null, kind: 'task' }));
-          }
+          // A task for the goals needs a place, chosen right away.
+          setFiling(store.createItem({ title: title.trim(), parentId: null, kind: 'task' }));
         }}
       />
 

@@ -109,7 +109,6 @@ export function FilterBar({
   if (f.dates !== 'any') active.push({ label: DATE_LABEL[f.dates], clear: () => set({ dates: 'any' }) });
   if (f.ratings.length) active.push({ label: `Rating: ${f.ratings.map((r) => RATING_LABEL[r]).join(', ')}`, clear: () => set({ ratings: [] }) });
   if (f.checkIn) active.push({ label: 'Needs a check-in', clear: () => set({ checkIn: false }) });
-  if (f.pinned) active.push({ label: 'Pinned', clear: () => set({ pinned: false }) });
   if (f.repeating) active.push({ label: 'Repeating', clear: () => set({ repeating: false }) });
   if (f.withNotes) active.push({ label: 'Has notes', clear: () => set({ withNotes: false }) });
 
@@ -240,9 +239,6 @@ export function FilterBar({
             {groups.includes('other') && (
               <fieldset>
                 <legend>Other</legend>
-                <Chip on={f.pinned} onClick={() => set({ pinned: !f.pinned })}>
-                  <Icon name="pin" size={14} /> Pinned
-                </Chip>
                 <Chip on={f.repeating} onClick={() => set({ repeating: !f.repeating })}>
                   <Icon name="repeat" size={14} /> Repeating
                 </Chip>

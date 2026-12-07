@@ -1,5 +1,5 @@
 import { addDays, addMonths, dayOf, diffDays, fromDay, shortDate, toDay, weekdayShort } from './dates';
-import { habitItems, childrenOf, inScope, isChore, isHabit, isOpen, parentOf, progress, roots, type Index, type Progress } from './tree';
+import { habitItems, childrenOf, isChore, isHabit, isOpen, isUnder, parentOf, progress, roots, type Index, type Progress } from './tree';
 import { habitStats, type HabitStats } from './habits';
 import type { Day, Item, LogEntry, Status } from './types';
 
@@ -72,10 +72,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * Every time a task was finished: once for an ordinary task, and once per logged completion
  * for a repeating one. Reopening a task removes its completion, which is the honest count.
  */
-function completions(ix: Index, logs: Iterable<LogEntry>, scopeId: string | null): Completion[] {
+function completions(ix: Index, logs: Iterable<LogEntry>): Completion[] {
   const out: Completion[] = [];
   for (const it of ix.byId.values()) {
-    if (it.kind === 'task' && it.status === 'done' && it.completedAt && !isHabit(it) && inScope(ix, it, scopeId)) {
+    if (it.kind === 'task' && it.status === 'done' && it.completedAt && !isHabit(it)) {
       out.push({ at: it.completedAt, item: it });
     }
   }
@@ -83,18 +83,18 @@ function completions(ix: Index, logs: Iterable<LogEntry>, scopeId: string | null
     if (l.deleted || l.kind !== 'done') continue;
     const it = ix.byId.get(l.itemId);
     // Habit ticks are counted with the habits, not as tasks done.
-    if (it && !isHabit(it) && inScope(ix, it, scopeId)) out.push({ at: l.at, item: it });
+    if (it && !isHabit(it)) out.push({ at: l.at, item: it });
   }
   return out;
 }
 
 /** Every tick of a habit, for the habit share of the effort. */
-function habitTicks(ix: Index, logs: Iterable<LogEntry>, scopeId: string | null): string[] {
+function habitTicks(ix: Index, logs: Iterable<LogEntry>): string[] {
   const out: string[] = [];
   for (const l of logs) {
     if (l.deleted || l.kind !== 'done') continue;
     const it = ix.byId.get(l.itemId);
-    if (it && isHabit(it) && (parentOf(ix, it) === null || inScope(ix, it, scopeId))) out.push(l.at);
+    if (it && isHabit(it)) out.push(l.at);
   }
   return out;
 }
@@ -145,7 +145,6 @@ function streaks(days: Set<Day>, now: Day): { current: number; best: number } {
 export function computeStats(
   ix: Index,
   logs: Iterable<LogEntry>,
-  scopeId: string | null,
   range: Range,
   now: Day,
 ): Stats {
@@ -156,7 +155,7 @@ export function computeStats(
 
   // The logs may arrive as a one-pass iterator, and they are read more than once below.
   const logList = [...logs];
-  const all = completions(ix, logList, scopeId);
+  const all = completions(ix, logList);
   const inPeriod: Completion[] = [];
   const doneDays = new Set<Day>();
   let donePrev = 0;
@@ -180,7 +179,6 @@ export function computeStats(
   const status: Record<Status, number> = { todo: 0, active: 0, blocked: 0, done: 0, dropped: 0 };
   const open: Item[] = [];
   for (const it of ix.byId.values()) {
-    if (!inScope(ix, it, scopeId)) continue;
     // The status chart is about the pyramid: chores, habits and unfiled items stay out of it.
     if (!it.ongoing && !isChore(it) && !isHabit(it) && (it.kind === 'goal' || parentOf(ix, it) !== null)) status[it.status]++;
     if (it.kind !== 'task' || isHabit(it)) continue;
@@ -207,16 +205,16 @@ export function computeStats(
       : Math.round((spans[spans.length / 2 - 1] + spans[spans.length / 2]) / 2)
     : null;
 
-  // Compare the branches one level below the focus; with no focus, below the single top goal.
+  // Compare the branches one level below the single top goal.
   const tops = roots(ix);
-  const branchParent = (scopeId && ix.byId.get(scopeId)) || (tops.length === 1 ? tops[0] : null);
+  const branchParent = tops.length === 1 ? tops[0] : null;
   const branchItems = (branchParent ? childrenOf(ix, branchParent.id) : tops).filter(
     (b) => b.kind !== 'task' && b.status !== 'dropped',
   );
   const branches = branchItems
     .map((item) => ({
       item,
-      done: inPeriod.filter((c) => inScope(ix, c.item, item.id)).length,
+      done: inPeriod.filter((c) => isUnder(ix, c.item, item.id)).length,
       progress: progress(ix, item.id),
     }))
     .sort((a, b) => b.done - a.done || b.progress.done - a.progress.done);
@@ -227,7 +225,7 @@ export function computeStats(
     else if (parentOf(ix, c.item) === null) mix.unfiled++;
     else mix.goals++;
   }
-  mix.habits = habitTicks(ix, logList, scopeId).filter((at) => {
+  mix.habits = habitTicks(ix, logList).filter((at) => {
     const d = dayOf(at);
     return d >= from && d <= now;
   }).length;
@@ -238,8 +236,7 @@ export function computeStats(
     oldestDays: openChores.length ? Math.max(...openChores.map((c) => diffDays(dayOf(c.createdAt), now))) : null,
   };
 
-  const habits = habitItems(ix, scopeId)
-    .filter((h) => h.repeat && !h.ongoing)
+  const habits = habitItems(ix)
     .map((item) => ({ item, s: habitStats(item, logList, now, length) }))
     .sort((a, b) => (b.s.rate ?? -1) - (a.s.rate ?? -1) || b.s.current - a.s.current);
   const habitKept = habits.reduce((t, h) => ({ kept: t.kept + h.s.kept, total: t.total + h.s.total }), { kept: 0, total: 0 });

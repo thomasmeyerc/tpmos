@@ -266,7 +266,6 @@ h2 {
 }
 
 .topbar,
-.scopes,
 .tabs {
   display: none;
 }
@@ -314,8 +313,7 @@ h2 {
   gap: 2px;
 }
 
-.navbtn,
-.scope {
+.navbtn {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -326,8 +324,7 @@ h2 {
   color: var(--ink-2);
 }
 
-.navbtn > span:not(.navcount):not(.sync-problem),
-.scope > span:last-child {
+.navbtn > span:not(.navcount):not(.sync-problem) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -335,13 +332,11 @@ h2 {
   white-space: nowrap;
 }
 
-.navbtn:hover,
-.scope:hover {
+.navbtn:hover {
   background: var(--sunken);
 }
 
-.navbtn.is-on,
-.scope.is-on {
+.navbtn.is-on {
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
@@ -360,13 +355,6 @@ h2 {
   border-radius: 999px;
   background: var(--now-tint);
   color: var(--now-ink);
-}
-
-.rail-label {
-  margin: 22px 10px 6px;
-  font-size: calc(12.5px * var(--ts));
-  font-weight: 600;
-  color: var(--ink-3);
 }
 
 
@@ -632,8 +620,7 @@ h2 {
   color: var(--ink-2);
 }
 
-.trow-goal .kind,
-.scope.is-on .kind {
+.trow-goal .kind {
   color: var(--ink);
 }
 
@@ -2496,97 +2483,15 @@ input[type='date']::-webkit-date-and-time-value {
   }
 }
 
-/* ---------- location bar and Jump to ---------- */
+/* ---------- search ---------- */
 
-.loc {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
+.rail-search {
+  margin-bottom: 10px;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.loc-path {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  row-gap: 4px;
-  font-size: calc(13.5px * var(--ts));
-}
-
-.loc-step {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.loc-step > button:first-child,
-.loc-step > strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 220px;
-  padding: 3px 7px;
-  border-radius: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.loc-step > button:first-child {
-  color: var(--ink-2);
-}
-
-.loc-step > button:first-child:hover {
-  background: var(--sunken);
-  color: var(--ink);
-}
-
-.loc-step > strong {
-  background: var(--now-tint);
-  color: var(--now-ink);
-  font-weight: 650;
-}
-
-.loc-step .kind,
-.loc-step .icon {
-  flex: none;
-  color: inherit;
-  width: auto;
-}
-
-.loc-more {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 26px;
-  border-radius: 5px;
-  color: var(--ink-3);
-}
-
-.loc-more:hover,
-.loc-more[aria-expanded='true'] {
-  background: var(--sunken);
-  color: var(--ink);
-}
-
-.loc-jump {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px 5px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: calc(13px * var(--ts));
-}
-
-.loc-jump:hover {
-  border-color: var(--ink);
-  color: var(--ink);
+.rail-search kbd {
+  margin-left: auto;
 }
 
 kbd {
@@ -2595,10 +2500,6 @@ kbd {
   background: var(--sunken);
   font: inherit;
   font-size: calc(11px * var(--ts));
-  color: var(--ink-3);
-}
-
-.menu-opt.is-muted strong {
   color: var(--ink-3);
 }
 
@@ -2666,29 +2567,6 @@ kbd {
 }
 
 @media (max-width: 760px) {
-  .loc {
-    align-items: flex-start;
-  }
-
-  .loc-path {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .loc-path::-webkit-scrollbar {
-    display: none;
-  }
-
-  .loc-step {
-    flex: none;
-  }
-
-  /* At the top level the focus chips above already say "Everything". */
-  .loc.loc-top {
-    display: none;
-  }
-
   /* Names come first on a narrow screen: the count stays, the bar goes. */
   .trow-meta .bar-track {
     display: none;
@@ -2700,15 +2578,6 @@ kbd {
 
   .trow-meta .ratebadge-label {
     display: none;
-  }
-
-  .loc-jump {
-    display: none;
-  }
-
-  .loc-step > button:first-child,
-  .loc-step > strong {
-    max-width: 160px;
   }
 
   .jump {
@@ -3932,8 +3801,7 @@ kbd {
   height: 38px;
 }
 
-:root[data-density="compact"] .navbtn,
-:root[data-density="compact"] .scope {
+:root[data-density="compact"] .navbtn {
   min-height: 30px;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -4031,41 +3899,6 @@ kbd {
     min-width: 44px;
     min-height: 44px;
     color: var(--ink-2);
-  }
-
-  .scopes {
-    display: flex;
-    gap: 8px;
-    padding: 8px 16px 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .scopes::-webkit-scrollbar {
-    display: none;
-  }
-
-  .scopes .scope {
-    flex: none;
-    width: auto;
-    max-width: 220px;
-    min-height: 36px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--line);
-  }
-
-  /* Focus stays neutral; the accent colour is kept for what needs attention. */
-  .scopes .scope.is-on {
-    background: var(--ink);
-    color: var(--paper);
-    box-shadow: none;
-  }
-
-  .scopes .scope.is-on .kind,
-  .scopes .scope.is-on .icon {
-    color: var(--paper);
   }
 
   .view {
@@ -5120,26 +4953,6 @@ kbd {
   height: 1px;
   margin: 4px 6px;
   background: var(--line);
-}
-
-/* ---------- Focus: drag to reorder ---------- */
-
-.scope[data-reorder-id] {
-  /* A long press lifts the item instead of selecting text or opening the iOS callout. */
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.scope.is-lifted {
-  position: relative;
-  z-index: 2;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18), inset 0 0 0 1px var(--line-strong);
-  transform: scale(1.03);
-  cursor: grabbing;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 body.is-dragging,

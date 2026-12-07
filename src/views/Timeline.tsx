@@ -52,7 +52,7 @@ function editedDates(item: Item, e: Edit, at: Day): { start: Day | null; end: Da
 
 export function Timeline() {
   const { ix } = useData();
-  const { scopeId, selectedId } = useUi();
+  const { selectedId } = useUi();
   const [zoom, setZoom] = useState<(typeof ZOOMS)[number]['id']>('months');
   const [withTasks, setWithTasks] = useState(false);
   const [withUndated, setWithUndated] = useState(true);
@@ -68,13 +68,13 @@ export function Timeline() {
   const order = useMemo(() => comparator(ix, f.sort, f.desc), [ix, f.sort, f.desc]);
   const rows = useMemo(
     () =>
-      visibleRows(ix, scopeId, () => true, (i) => !tf || tf.keep.has(i.id), order).filter(
+      visibleRows(ix, () => true, (i) => !tf || tf.keep.has(i.id), order).filter(
         (r) =>
           (withUndated || hasDates(r.item)) &&
           (r.item.status !== 'dropped' || f.states.includes('dropped')) &&
           (withTasks || r.item.kind !== 'task' || f.kinds.includes('task')),
       ),
-    [ix, scopeId, withTasks, withUndated, tf, order, fKey], // eslint-disable-line react-hooks/exhaustive-deps
+    [ix, withTasks, withUndated, tf, order, fKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const dated = rows.filter((r) => hasDates(r.item)).length;
 

@@ -30,7 +30,7 @@ import {
   RATINGS,
   RATING_LABEL,
 } from '../lib/types';
-import { openItem, setScope, store, useData, useSettings } from '../state';
+import { openItem, store, useData, useSettings } from '../state';
 import { Bar, Check, Icon, KindIcon, QuickAdd } from './bits';
 import { KindMenu } from './Menus';
 import { RatingPanel } from './Rating';
@@ -248,16 +248,6 @@ export function Detail({ item }: { item: Item }) {
           <Icon name="chevron" size={14} />
         </button>
         <span className="spacer" />
-        <button
-          type="button"
-          className={`iconbtn${item.pinned ? ' is-on' : ''}`}
-          aria-pressed={item.pinned}
-          title={item.pinned ? 'Remove from focus shortcuts' : 'Add to focus shortcuts'}
-          aria-label={item.pinned ? 'Remove from focus shortcuts' : 'Add to focus shortcuts'}
-          onClick={() => patch({ pinned: !item.pinned })}
-        >
-          <Icon name="pin" />
-        </button>
         <button type="button" className="iconbtn detail-close" aria-label="Close details" onClick={() => openItem(null)}>
           <Icon name="close" />
         </button>
@@ -362,9 +352,6 @@ export function Detail({ item }: { item: Item }) {
         {!isTask && kids.length > 0 && (
           <div className="detail-progress">
             <Bar p={progress(ix, item.id)} />
-            <button type="button" className="link" onClick={() => (setScope(item.id), openItem(null))}>
-              Focus on this branch
-            </button>
           </div>
         )}
 

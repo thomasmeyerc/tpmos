@@ -19,7 +19,7 @@ const INDENT = 16;
 
 export function Pyramid() {
   const { ix } = useData();
-  const { scopeId, expanded, selectedId, pyramidMode } = useUi();
+  const { expanded, selectedId, pyramidMode } = useUi();
   const stacked = pyramidMode === 'stack';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
@@ -31,7 +31,7 @@ export function Pyramid() {
   /** Branches open as deep as set in Settings, until the user opens or closes them. */
   const isExpanded = (id: string, depth: number) => expanded[id] ?? depth < settings.openDepth;
   // The one top goal is left out of the outline (it is the tip of the stacked view), so rows start one level down.
-  const lift = topSkipped(ix, scopeId) ? 1 : 0;
+  const lift = topSkipped(ix) ? 1 : 0;
   const f = useFilter('pyramid');
   const filtering = isFiltering(f);
   const now = today();
@@ -42,16 +42,15 @@ export function Pyramid() {
   // Moving by drag only makes sense in the pyramid's own order, with everything visible.
   const canDrag = !filtering && f.sort === 'manual';
   const keep = (i: Item) =>
-    (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i) || i.id === scopeId);
+    (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i));
   // The top goal the outline leaves out, when it is shown at all (it is still the tip of the stacked view).
-  const skippedTop = lift ? (scopeId ? ix.byId.get(scopeId) : roots(ix)[0]) : undefined;
+  const skippedTop = lift ? roots(ix)[0] : undefined;
   const topShown = !!skippedTop && keep(skippedTop);
   const rows = useMemo(
-    () => visibleRows(ix, scopeId, tf ? () => true : isExpanded, keep, order, true),
+    () => visibleRows(ix, tf ? () => true : isExpanded, keep, order, true),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ix, scopeId, expanded, showClosed, settings.openDepth, tf, order],
+    [ix, expanded, showClosed, settings.openDepth, tf, order],
   );
-  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
 
   // The box for a new child sits after everything already under that parent.
   const addParent = rows.findIndex((r) => r.item.id === adding?.id);
@@ -83,7 +82,7 @@ export function Pyramid() {
 
   return (
     <div className="view view-wide">
-      <ViewHead title={scope ? scope.title : 'Pyramid'}>
+      <ViewHead title="Pyramid">
         <label className="toggle">
           <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
           Show finished
@@ -191,7 +190,6 @@ export function Pyramid() {
                   <button type="button" className="trow-title" onClick={() => openItem(item.id)}>
                     <span>{item.title || 'Untitled'}</span>
                     {item.repeat && <Icon name="repeat" size={13} />}
-                    {item.pinned && <Icon name="pin" size={13} />}
                   </button>
                   <span className="trow-meta">
                     {/* A task shows done and in progress on its tick box, an ongoing item on its rating. */}

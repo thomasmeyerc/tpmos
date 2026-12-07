@@ -42,7 +42,7 @@ export interface StackLayout {
 /** The deepest a branch is drawn; deeper items are folded into the row above. */
 export const MAX_ROWS = 6;
 
-export function layoutStack(ix: Index, scopeId: string | null, showFinished: boolean): StackLayout {
+export function layoutStack(ix: Index, showFinished: boolean): StackLayout {
   const keep = (i: Item) => i.status !== 'dropped' && !i.ongoing && (showFinished || isOpen(i) || hasOpenBelow(i));
   const hasOpenBelow = (i: Item): boolean => childrenOf(ix, i.id).some((c) => c.status !== 'dropped' && (isOpen(c) || hasOpenBelow(c)));
   const kids = (i: Item, row: number) => (row + 1 >= MAX_ROWS ? [] : childrenOf(ix, i.id).filter(keep));
@@ -55,8 +55,7 @@ export function layoutStack(ix: Index, scopeId: string | null, showFinished: boo
     return w;
   };
 
-  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
-  const tops = scope ? [scope] : roots(ix).filter(keep);
+  const tops = roots(ix).filter(keep);
   const total = tops.reduce((n, t) => n + weight(t, 0), 0);
   if (!total) return { blocks: [], rows: 0 };
 

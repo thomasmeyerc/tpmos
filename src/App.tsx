@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { JumpDialog, openJump } from './components/Location';
+import { SearchDialog, openSearch } from './components/Search';
 import { Popover } from './components/Menus';
-import { Icon, KindIcon, QuickAdd } from './components/bits';
+import { Icon, QuickAdd } from './components/bits';
 import { Detail } from './components/Detail';
 import { PullToRefresh } from './components/PullToRefresh';
 import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
 import { isDue } from './lib/habits';
-import { habitItems, needsAttention, pathOf, todoTasks } from './lib/tree';
-import { updateSettings, type MenuView } from './lib/settings';
-import { applyOrder } from './lib/order';
-import { useReorder } from './components/useReorder';
-import { go, goToSync, openItem, setScope, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
+import { habitItems, needsAttention, todoTasks } from './lib/tree';
+import { type MenuView } from './lib/settings';
+import { go, goToSync, openItem, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
 import { About } from './views/About';
 import { Notes } from './views/Notes';
 import { Pyramid } from './views/Pyramid';
@@ -106,21 +104,21 @@ export function App() {
   const data = useData();
   const ui = useUi();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
-  const [jumping, setJumping] = useState(false);
+  const [searching, setSearching] = useState(false);
 
-  // ⌘K (Ctrl+K) or the Jump to buttons open the search from any screen.
+  // ⌘K (Ctrl+K) or the search buttons open the search from any screen.
   useEffect(() => {
-    const open = () => setJumping(true);
+    const open = () => setSearching(true);
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setJumping(true);
+        setSearching(true);
       }
     };
-    window.addEventListener('tpmos:jump', open);
+    window.addEventListener('tpmos:search', open);
     window.addEventListener('keydown', key);
     return () => {
-      window.removeEventListener('tpmos:jump', open);
+      window.removeEventListener('tpmos:search', open);
       window.removeEventListener('keydown', key);
     };
   }, []);
@@ -136,37 +134,17 @@ export function App() {
   const now = today();
 
   const selected = ui.selectedId ? ix.byId.get(ui.selectedId) : undefined;
-  // The Focus shortcuts, in the order dragged into (Settings keeps it on this device).
-  const pinnedSorted = useMemo(
-    () =>
-      applyOrder(
-        [...ix.byId.values()].filter((i) => i.pinned),
-        settings.pinOrder,
-        (a, b) => pathOf(ix, a.id).length - pathOf(ix, b.id).length || a.title.localeCompare(b.title),
-      ),
-    [ix, settings.pinOrder],
-  );
-  const reorder = useReorder(
-    pinnedSorted.map((p) => p.id),
-    (ids) => updateSettings({ pinOrder: ids }),
-  );
-  const pinned = reorder.order.map((id) => ix.byId.get(id)!).filter(Boolean);
   const counts = useMemo(() => {
     // To do counts what is due or planned by today; Habits counts the ones still to tick today.
-    const todo = todoTasks(ix, ui.scopeId).filter((t) => needsAttention(t, now)).length;
-    const habits = habitItems(ix, ui.scopeId).filter((h) => isDue(h, now)).length;
+    const todo = todoTasks(ix).filter((t) => needsAttention(t, now)).length;
+    const habits = habitItems(ix).filter((h) => isDue(h, now)).length;
     return { today: todo, habits };
-  }, [ix, ui.scopeId, now]);
+  }, [ix, now]);
 
-  // Every screen starts at the top, and so does a new focus.
+  // Every screen starts at the top.
   useEffect(() => {
     document.querySelector('.main')?.scrollTo({ top: 0 });
-  }, [ui.view, ui.scopeId]);
-
-  // A focus that was deleted (here or on the other device) falls back to everything.
-  useEffect(() => {
-    if (data.ready && ui.scopeId && !ix.byId.has(ui.scopeId)) setScope(null);
-  }, [data.ready, ui.scopeId, ix]);
+  }, [ui.view]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -196,38 +174,15 @@ export function App() {
           ? counts.habits
           : 0;
 
-  const scopes = (
-    <>
-      <button type="button" className={`scope${ui.scopeId === null ? ' is-on' : ''}`} onClick={() => setScope(null)}>
-        <Icon name="all" size={16} />
-        <span>Everything</span>
-      </button>
-      {ui.scopeId && !pinned.some((p) => p.id === ui.scopeId) && ix.byId.get(ui.scopeId) && (
-        <button type="button" className="scope is-on" onClick={() => setScope(ui.scopeId)} title="The branch you are in now">
-          <KindIcon kind={ix.byId.get(ui.scopeId)!.kind} />
-          <span>{ix.byId.get(ui.scopeId)!.title}</span>
-        </button>
-      )}
-      {pinned.map((p) => (
-        <button
-          type="button"
-          key={p.id}
-          className={`scope${ui.scopeId === p.id ? ' is-on' : ''}${reorder.dragId === p.id ? ' is-lifted' : ''}`}
-          onClick={() => setScope(p.id)}
-          title="Drag to reorder"
-          {...reorder.itemProps(p.id)}
-        >
-          <KindIcon kind={p.kind} />
-          <span>{p.title}</span>
-        </button>
-      ))}
-    </>
-  );
-
   return (
     <div className={`app${selected ? ' has-detail' : ''}`}>
       <nav className="rail" aria-label="Main">
         <Brand />
+        <button type="button" className="navbtn rail-search" onClick={openSearch} aria-keyshortcuts="Meta+K Control+K">
+          <Icon name="search" />
+          <span>Search</span>
+          <kbd>⌘K</kbd>
+        </button>
         <div className="rail-nav">
           {NAV.map((n) => (
             <button
@@ -243,8 +198,6 @@ export function App() {
             </button>
           ))}
         </div>
-        <div className="rail-label">Focus</div>
-        <div className="rail-nav">{scopes}</div>
         <span className="spacer" />
         <button
           type="button"
@@ -278,11 +231,10 @@ export function App() {
             </button>
           )}
           {/* How it works and Settings live in the More menu on the phone; only search stays here. */}
-          <button type="button" className="topbar-btn" onClick={openJump} aria-label="Jump to a place in the pyramid">
+          <button type="button" className="topbar-btn" onClick={openSearch} aria-label="Search">
             <Icon name="search" size={22} />
           </button>
         </div>
-        {!empty && !standalone && <div className="scopes" data-scroll-x>{scopes}</div>}
         {updateReady && (
           <div className="banner banner-update" role="status">
             <span>A new version of TPMos is ready.</span>
@@ -315,7 +267,7 @@ export function App() {
       </main>
 
       {selected && <Detail key={selected.id} item={selected} />}
-      {jumping && <JumpDialog onClose={() => setJumping(false)} />}
+      {searching && <SearchDialog onClose={() => setSearching(false)} />}
 
       <nav
         className="tabs"

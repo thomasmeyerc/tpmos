@@ -3,7 +3,7 @@ import { layoutStack, taskState, type StackBlock } from '../lib/stack';
 import { needsAttention } from '../lib/tree';
 import { KIND_LABEL, type Kind } from '../lib/types';
 import { today } from '../lib/dates';
-import { openItem, setScope, useData, useUi } from '../state';
+import { openItem, useData, useUi } from '../state';
 
 /** Rough width of a character of the labels, to decide what fits. */
 const CHAR = 6.9;
@@ -22,9 +22,9 @@ export function Stack({
   highlight: { keep: Set<string>; context: Set<string> } | null;
 }) {
   const { ix } = useData();
-  const { scopeId, selectedId } = useUi();
+  const { selectedId } = useUi();
   const now = today();
-  const layout = useMemo(() => layoutStack(ix, scopeId, showFinished), [ix, scopeId, showFinished]);
+  const layout = useMemo(() => layoutStack(ix, showFinished), [ix, showFinished]);
   const parentIds = useMemo(() => new Set(layout.blocks.map((b) => b.item.parentId)), [layout]);
   /** Tasks on the base row whose parent sits more than one row up: the parent reaches down to them. */
   const fillers = useMemo(() => {
@@ -102,9 +102,6 @@ export function Stack({
   };
 
   const open = (b: StackBlock) => openItem(b.item.id);
-  const zoom = (b: StackBlock) => {
-    if (b.item.kind !== 'task') setScope(b.item.id);
-  };
   const showPeek = (b: StackBlock) => {
     const y = top(b.row);
     setPeek({ id: b.item.id, title: b.item.title || 'Untitled', x: xAt((b.f0 + b.f1) / 2, y), y });
@@ -158,7 +155,6 @@ export function Stack({
                       open(b);
                     }
                   }}
-                  onDoubleClick={() => zoom(b)}
                   onKeyDown={key}
                 >
                   <polygon className="stk-base" points={poly(b.f0, b.f1, y0, y1)} />
