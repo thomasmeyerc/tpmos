@@ -7,7 +7,6 @@ import { dateRange } from '../lib/dates';
 import { isOpen, pathOf, progress, roots, topSkipped, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
-import { Graph } from './Graph';
 import { Stack } from './Stack';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
@@ -21,7 +20,7 @@ const INDENT = 16;
 export function Pyramid() {
   const { ix } = useData();
   const { scopeId, expanded, selectedId, pyramidMode } = useUi();
-  const graph = pyramidMode === 'graph' || pyramidMode === 'stack';
+  const stacked = pyramidMode === 'stack';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
   const [menu, setMenu] = useState<{ type: 'add' | 'kind'; item: Item; depth: number; anchor: HTMLElement } | null>(null);
@@ -31,7 +30,7 @@ export function Pyramid() {
   const settings = useSettings();
   /** Branches open as deep as set in Settings, until the user opens or closes them. */
   const isExpanded = (id: string, depth: number) => expanded[id] ?? depth < settings.openDepth;
-  // The one top goal is left out of the outline (it stays in the map), so rows start one level down.
+  // The one top goal is left out of the outline (it is the tip of the stacked view), so rows start one level down.
   const lift = topSkipped(ix, scopeId) ? 1 : 0;
   const f = useFilter('pyramid');
   const filtering = isFiltering(f);
@@ -44,7 +43,7 @@ export function Pyramid() {
   const canDrag = !filtering && f.sort === 'manual';
   const keep = (i: Item) =>
     (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i) || i.id === scopeId);
-  // The top goal the outline leaves out, when it is shown at all (it still is in the map).
+  // The top goal the outline leaves out, when it is shown at all (it is still the tip of the stacked view).
   const skippedTop = lift ? (scopeId ? ix.byId.get(scopeId) : roots(ix)[0]) : undefined;
   const topShown = !!skippedTop && keep(skippedTop);
   const rows = useMemo(
@@ -93,7 +92,7 @@ export function Pyramid() {
           <Icon name="plus" size={16} /> New item
         </button>
         <div className="seg seg-small seg-nowrap" role="radiogroup" aria-label="Show the pyramid as">
-          {(['outline', 'graph', 'stack'] as const).map((m) => (
+          {(['outline', 'stack'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -102,7 +101,7 @@ export function Pyramid() {
               className={`seg-btn${pyramidMode === m ? ' is-on' : ''}`}
               onClick={() => setPyramidMode(m)}
             >
-              {m === 'outline' ? 'Outline' : m === 'graph' ? 'Map' : 'Stacked'}
+              {m === 'outline' ? 'Outline' : 'Stacked'}
             </button>
           ))}
         </div>
@@ -115,12 +114,8 @@ export function Pyramid() {
         sorts={['manual', 'title', 'end', 'start', 'status', 'kind', 'progress', 'rating', 'created', 'updated']}
       />
 
-      {graph && (rows.length > 0 || topShown) ? (
-        pyramidMode === 'stack' ? (
-          <Stack showFinished={showClosed} highlight={tf} />
-        ) : (
-          <Graph showFinished={showClosed} highlight={tf} />
-        )
+      {stacked && (rows.length > 0 || topShown) ? (
+        <Stack showFinished={showClosed} highlight={tf} />
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">
           <button type="button" className="link" onClick={() => clearFilter('pyramid')}>

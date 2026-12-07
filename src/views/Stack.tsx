@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { taskState } from '../lib/graph';
-import { layoutStack, type StackBlock } from '../lib/stack';
+import { layoutStack, taskState, type StackBlock } from '../lib/stack';
 import { needsAttention } from '../lib/tree';
 import { KIND_LABEL, type Kind } from '../lib/types';
 import { today } from '../lib/dates';
@@ -184,7 +183,7 @@ export function Stack({
             })}
           </svg>
           {peek && (
-            <div className="mpeek" style={{ left: peek.x, top: peek.y - 6 }} role="status">
+            <div className="stk-peek" style={{ left: peek.x, top: peek.y - 6 }} role="status">
               {peek.title}
             </div>
           )}

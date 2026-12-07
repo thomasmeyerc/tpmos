@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, addMonths, diffDays, isoWeek, nextOccurrence, today, weekStart } from './dates';
 import { MemoryPersistence } from './db';
-import { layoutMap, taskState } from './graph';
 import { EMPTY_FILTER, applyFilter, comparator, matches, treeFilter, type ItemFilter } from './filter';
 import { computeStats, niceMax } from './stats';
 import { Store } from './store';
 import { syncOnce, type Remote } from './syncCore';
 import { habitItems, inbox, isChore, isHabit, pathOf, progress, rollForward, roots, todayBuckets, todoTasks, visibleRows } from './tree';
 import { dayScores, habitDays, habitStats, periodsBetween } from './habits';
-import { layoutStack } from './stack';
+import { layoutStack, taskState } from './stack';
 import { childKinds, parentKinds, type Item, type LogEntry, type Note } from './types';
 import { backspaceAtStart, newBlock, numbering, parseLine, pasteLines, shortcut, splitBlock } from './notes';
 import { kindBlocked, logsFor } from './store';
@@ -282,7 +281,7 @@ describe('sync between two devices', () => {
   });
 });
 
-describe('pyramid map', () => {
+describe('stacked pyramid', () => {
   function pyramid() {
     const { store } = device();
     store.seedStarter();
@@ -296,48 +295,57 @@ describe('pyramid map', () => {
     return { store, job, objective, a, b, four };
   }
 
-  it('makes each block as wide as the open work under it, never too narrow to read', () => {
-    const { store, objective, a, b } = pyramid();
-    for (const t of ['five', 'six']) store.createItem({ title: t, parentId: a.id, kind: 'task' });
-    const done = store.createItem({ title: 'seven', parentId: a.id, kind: 'task' });
+  it('puts every task on the base, each item under its parent, and fills the width', () => {
+    const { store } = device();
+    const g = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
+    const o = store.createItem({ title: 'Health', parentId: g.id, kind: 'objective' });
+    const i = store.createItem({ title: 'Run', parentId: o.id, kind: 'initiative' });
+    store.createItem({ title: 'Long run', parentId: i.id, kind: 'task' });
+    const done = store.createItem({ title: 'Shoes', parentId: i.id, kind: 'task' });
     store.toggleDone(done.id);
-    const { blocks, total } = layoutMap(store.ix, null);
-    const at = (id: string) => blocks.find((x) => x.item.id === id)!;
-    expect(at(a.id).w).toBe(5.25); // five open tasks, one finished at a quarter
-    expect(at(b.id).w).toBe(3); // one task, raised to the minimum
-    expect(at(objective.id).w).toBe(8.25);
-    expect(at(b.id).x).toBe(at(a.id).x + 5.25);
-    expect(at(a.id).depth).toBe(at(objective.id).depth + 1);
-    for (const blk of blocks) {
-      expect(blk.x).toBeGreaterThanOrEqual(0);
-      expect(blk.x + blk.w).toBeLessThanOrEqual(total);
-    }
-    expect(at(a.id).tasks.map((t) => t.title)).toEqual(['one', 'two', 'three', 'five', 'six', 'seven']);
+    store.createItem({ title: 'Stretch', parentId: o.id, kind: 'task' });
+    const empty = store.createItem({ title: 'Wealth', parentId: g.id, kind: 'objective' });
+
+    const { blocks, rows } = layoutStack(store.ix, null, true);
+    const at = (id: string) => blocks.find((b) => b.item.id === id)!;
+    expect(rows).toBe(4);
+    expect(blocks.filter((b) => b.item.kind === 'task').every((b) => b.row === 3)).toBe(true);
+    expect(at(g.id)).toMatchObject({ row: 0, f0: 0, f1: 1 });
+    // Work decides the width: Health has three tasks, the empty Wealth counts as one.
+    expect(at(o.id).f1).toBeCloseTo(0.75);
+    expect(at(empty.id)).toMatchObject({ row: 1, lastRow: 3 });
+    expect(at(i.id).done).toBeCloseTo(0.5);
+    const kidsOfRun = blocks.filter((b) => b.item.parentId === i.id);
+    expect(Math.min(...kidsOfRun.map((b) => b.f0))).toBeCloseTo(at(i.id).f0);
+    expect(Math.max(...kidsOfRun.map((b) => b.f1))).toBeCloseTo(at(i.id).f1);
+
+    // Without finished work the done task leaves, and Run is half as wide.
+    const open = layoutStack(store.ix, null, false);
+    expect(open.blocks.some((b) => b.item.id === done.id)).toBe(false);
+    // Inside a focus the focus is the tip.
+    expect(layoutStack(store.ix, o.id, true).blocks[0]).toMatchObject({ item: { id: o.id }, f0: 0, f1: 1 });
   });
 
-  it('keeps tasks inside their block and the inbox out of the map', () => {
+  it('never lets blocks on the same row overlap, and leaves unplaced tasks out', () => {
     const { store } = pyramid();
-    const { blocks } = layoutMap(store.ix, null);
-    expect(blocks.some((b) => b.item.kind === 'task')).toBe(false);
-    expect(blocks.some((b) => b.item.title === 'not in the pyramid')).toBe(false);
-  });
-
-  it('never lets blocks on the same row overlap', () => {
-    const { store } = pyramid();
-    const { blocks } = layoutMap(store.ix, null);
+    const { blocks } = layoutStack(store.ix, null, true);
     const overlaps = blocks.flatMap((p) =>
-      blocks.filter((q) => p !== q && p.depth === q.depth && !(p.x + p.w <= q.x || q.x + q.w <= p.x)).map((q) => [p.item.title, q.item.title]),
+      blocks
+        .filter((q) => p !== q && p.row <= q.lastRow && q.row <= p.lastRow && p.f0 < q.f1 - 1e-9 && q.f0 < p.f1 - 1e-9)
+        .map((q) => [p.item.title, q.item.title]),
     );
     expect(blocks.length).toBeGreaterThan(1);
     expect(overlaps).toEqual([]);
+    expect(blocks.some((b) => b.item.title === 'not in the pyramid')).toBe(false);
   });
 
   it('shows only the chosen branch, and can leave finished work out', () => {
     const { store, objective, four, b } = pyramid();
-    expect(layoutMap(store.ix, objective.id).blocks.map((x) => x.item.title)).toEqual(['Objective', 'Initiative A', 'Initiative B']);
+    const titles = (show: boolean) => layoutStack(store.ix, objective.id, show).blocks.map((x) => x.item.title);
+    expect(titles(true)).toEqual(['Objective', 'Initiative A', 'one', 'two', 'three', 'Initiative B', 'four']);
     store.toggleDone(four.id);
     store.setStatus(b.id, 'done');
-    expect(layoutMap(store.ix, objective.id, false).blocks.map((x) => x.item.title)).toEqual(['Objective', 'Initiative A']);
+    expect(titles(false)).toEqual(['Objective', 'Initiative A', 'one', 'two', 'three']);
   });
 
   it('marks overdue tasks before anything else', () => {
@@ -942,38 +950,5 @@ describe('ticking habits on earlier days', () => {
     const days = habitDays(store.ix.byId.get(w.id)!, store.logs.values(), '2026-12-07', '2026-12-13', '2026-12-09');
     expect(days.map((d) => (d.done ? 'x' : d.covered ? '~' : d.future ? '.' : '-')).join('')).toBe('~x~~~~~');
     expect(days.filter((d) => d.future).length).toBe(4);
-  });
-});
-
-describe('stacked pyramid', () => {
-  it('puts every task on the base, each item under its parent, and fills the width', () => {
-    const { store } = device();
-    const g = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
-    const o = store.createItem({ title: 'Health', parentId: g.id, kind: 'objective' });
-    const i = store.createItem({ title: 'Run', parentId: o.id, kind: 'initiative' });
-    store.createItem({ title: 'Long run', parentId: i.id, kind: 'task' });
-    const done = store.createItem({ title: 'Shoes', parentId: i.id, kind: 'task' });
-    store.toggleDone(done.id);
-    store.createItem({ title: 'Stretch', parentId: o.id, kind: 'task' });
-    const empty = store.createItem({ title: 'Wealth', parentId: g.id, kind: 'objective' });
-
-    const { blocks, rows } = layoutStack(store.ix, null, true);
-    const at = (id: string) => blocks.find((b) => b.item.id === id)!;
-    expect(rows).toBe(4);
-    expect(blocks.filter((b) => b.item.kind === 'task').every((b) => b.row === 3)).toBe(true);
-    expect(at(g.id)).toMatchObject({ row: 0, f0: 0, f1: 1 });
-    // Work decides the width: Health has three tasks, the empty Wealth counts as one.
-    expect(at(o.id).f1).toBeCloseTo(0.75);
-    expect(at(empty.id)).toMatchObject({ row: 1, lastRow: 3 });
-    expect(at(i.id).done).toBeCloseTo(0.5);
-    const kidsOfRun = blocks.filter((b) => b.item.parentId === i.id);
-    expect(Math.min(...kidsOfRun.map((b) => b.f0))).toBeCloseTo(at(i.id).f0);
-    expect(Math.max(...kidsOfRun.map((b) => b.f1))).toBeCloseTo(at(i.id).f1);
-
-    // Without finished work the done task leaves, and Run is half as wide.
-    const open = layoutStack(store.ix, null, false);
-    expect(open.blocks.some((b) => b.item.id === done.id)).toBe(false);
-    // Inside a focus the focus is the tip.
-    expect(layoutStack(store.ix, o.id, true).blocks[0]).toMatchObject({ item: { id: o.id }, f0: 0, f1: 1 });
   });
 });

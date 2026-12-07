@@ -1,5 +1,17 @@
 import { childrenOf, isOpen, progress, roots, type Index } from './tree';
-import type { Item } from './types';
+import type { Day, Item } from './types';
+
+export type TaskState = 'done' | 'active' | 'blocked' | 'late' | 'todo' | 'ongoing';
+
+/** How a task at the base stands, overdue first since that is what needs attention. */
+export function taskState(t: Item, now: Day): TaskState {
+  if (t.ongoing) return 'ongoing';
+  if (t.status === 'done') return 'done';
+  if (t.status === 'blocked') return 'blocked';
+  if (t.end && t.end < now) return 'late';
+  if (t.status === 'active') return 'active';
+  return 'todo';
+}
 
 /**
  * The pyramid drawn as a real triangle. Each row of the triangle is one level; a row is split

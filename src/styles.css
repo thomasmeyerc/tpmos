@@ -2601,17 +2601,12 @@ input[type='date']::-webkit-date-and-time-value {
 
 /* Rows shown only because something below them matches the filter. */
 .trow.is-context .trow-title,
-.tl-label.is-context .tl-name,
-.mblock.is-dim {
+.tl-label.is-context .tl-name {
   opacity: 0.5;
 }
 
 .trow.is-context .trow-title {
   font-weight: 400;
-}
-
-.bead.is-dim {
-  opacity: 0.25;
 }
 
 .grip.is-off {
@@ -2847,303 +2842,6 @@ kbd {
   .jump {
     margin-top: 0;
   }
-}
-
-/* ---------- map (the pyramid as one picture) ---------- */
-
-.mapbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-
-.mapstats {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  color: var(--ink-2);
-}
-
-.mapstats strong {
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.mapstat-bad,
-.mapstat-bad strong {
-  color: var(--alert);
-}
-
-.mapstat-warn strong {
-  color: var(--now-ink);
-}
-
-.map {
-  /* Grows to its full height, so the page scrolls down to the deepest level; only wide maps scroll sideways. */
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  background: var(--paper);
-}
-
-.map-canvas {
-  position: relative;
-}
-
-/* The full name of a block or task whose name does not fit. */
-.mpeek {
-  position: absolute;
-  z-index: 5;
-  max-width: 220px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: calc(13px * var(--ts));
-  font-weight: 600;
-  line-height: 1.3;
-  text-align: center;
-  transform: translate(-50%, -100%);
-  pointer-events: none;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
-}
-
-.mpeek.is-below {
-  transform: translate(-50%, 0);
-}
-
-.mblock {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 9px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-/* The band on top carries the state; the rest of the block stays calm. */
-.mblock::before {
-  content: '';
-  flex: none;
-  height: 5px;
-  background: var(--band);
-}
-
-.mb-todo { --band: var(--line-strong); }
-.mb-active { --band: var(--now); }
-.mb-blocked { --band: var(--alert); }
-.mb-done { --band: var(--done); }
-.mb-dropped { --band: var(--line); }
-.mb-ongoing { --band: var(--r); }
-.mb-ongoing.mb-unrated { --band: repeating-linear-gradient(135deg, var(--ink-3) 0 3px, transparent 3px 7px); }
-
-.mblock.mb-blocked {
-  background: color-mix(in srgb, var(--alert) 7%, var(--surface));
-}
-
-.mblock.is-done {
-  opacity: 0.7;
-}
-
-.mblock.is-selected {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.mblock:hover {
-  box-shadow: inset 0 0 0 1.5px var(--ink-3);
-}
-
-.mblock.is-selected:hover {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.mblock-main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 7px 9px 5px;
-  text-align: left;
-}
-
-.mblock-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
-.mblock-head .kind {
-  width: auto;
-  margin-top: 1px;
-}
-
-.mblock-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: calc(13px * var(--ts));
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.mblock.is-goal .mblock-title {
-  font-family: var(--display);
-  font-size: calc(14.5px * var(--ts));
-  font-weight: 700;
-}
-
-.mblock-m .mblock-title {
-  -webkit-line-clamp: 2;
-  font-size: calc(12px * var(--ts));
-}
-
-.mblock-s .mblock-main {
-  align-items: center;
-  padding: 8px 0 0;
-}
-
-.mblock-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  font-size: calc(12px * var(--ts));
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-
-.mblock-progress {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
-
-.mblock-progress i {
-  display: block;
-  width: 44px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--sunken);
-  overflow: hidden;
-}
-
-.mblock-progress b {
-  display: block;
-  height: 100%;
-  background: var(--ink);
-}
-
-.mblock-rate {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-}
-
-.mblock-empty {
-  color: var(--ink-3);
-}
-
-.mblock-late {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--alert-tint);
-  color: var(--alert);
-  font-weight: 600;
-}
-
-.beads {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 3px;
-  max-height: 23px;
-  padding: 0 9px 7px;
-  overflow: hidden;
-}
-
-.bead {
-  width: 9px;
-  height: 9px;
-  border-radius: 2.5px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1.5px var(--ink-3);
-}
-
-.bead-active { background: var(--now); box-shadow: none; }
-.bead-blocked { background: var(--alert); box-shadow: none; }
-.bead-done { background: var(--done); box-shadow: none; }
-.bead-late { background: var(--surface); box-shadow: inset 0 0 0 2px var(--alert); }
-.bead-ongoing { background: var(--r, var(--ink-3)); box-shadow: none; border-radius: 50%; }
-
-button.bead {
-  position: relative;
-}
-
-/* A larger target than the small square. */
-button.bead::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-}
-
-.beads-more {
-  font-size: calc(10.5px * var(--ts));
-  line-height: 9px;
-  color: var(--ink-3);
-}
-
-.mblock-zoom {
-  position: absolute;
-  top: 9px;
-  right: 5px;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink-2);
-  opacity: 0;
-}
-
-.mblock:hover .mblock-zoom,
-.mblock-zoom:focus-visible {
-  opacity: 1;
-}
-
-.mblock-zoom:hover {
-  background: var(--sunken);
-  color: var(--ink);
-}
-
-@media (hover: none) {
-  .mblock-l .mblock-zoom {
-    opacity: 1;
-  }
-}
-
-.mblock-l .mblock-head {
-  padding-right: 22px;
-}
-
-.maplegend {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .legend {
@@ -4909,6 +4607,25 @@ button.bead::after {
 }
 
 /* ---------- Stacked pyramid ---------- */
+
+/* The name of a block too narrow to show it, above the block. */
+.stk-peek {
+  position: absolute;
+  z-index: 5;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
 
 .stk {
   margin-top: 8px;
