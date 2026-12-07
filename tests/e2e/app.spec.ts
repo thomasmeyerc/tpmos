@@ -269,7 +269,7 @@ test.describe('pull to refresh', () => {
   });
 });
 
-test.describe('pyramid outline type', () => {
+test.describe('pyramid nested type', () => {
   test('no line is bigger or bolder than the line it sits under', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
@@ -336,11 +336,11 @@ test.describe('How it works', () => {
   });
 });
 
-test.describe('stacked pyramid', () => {
+test.describe('drawn pyramid', () => {
   test('draws the pyramid as a triangle, and a block opens its item', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
-    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await page.getByRole('radio', { name: 'Pyramid' }).click();
     const tip = page.locator('.stk-block[aria-label^="Goal Happy life"]');
     await expect(tip).toBeVisible();
     await expect(page.locator('.stk-block')).not.toHaveCount(0);
@@ -381,13 +381,13 @@ test.describe('Recently deleted', () => {
   test('deleting the whole pyramid can be undone from Settings', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
-    // The top goal is the tip of the stacked pyramid.
-    await page.getByRole('radio', { name: 'Stacked' }).click();
+    // The top goal is the tip of the drawn pyramid.
+    await page.getByRole('radio', { name: 'Pyramid' }).click();
     await page.locator('.stk-block[aria-label^="Goal Happy life"]').click();
     await page.locator('.detail').getByRole('button', { name: 'Delete' }).click();
     await page.locator('.detail').getByRole('button', { name: /^Delete this/ }).click();
     await expect(page.locator('.stk-block')).toHaveCount(0);
-    await page.getByRole('radio', { name: 'Outline' }).click();
+    await page.getByRole('radio', { name: 'Nested' }).click();
 
     await goTo(page, 'Settings');
     const row = page.locator('.deleted-list li', { hasText: 'Happy life' });
@@ -418,14 +418,14 @@ test.describe('search', () => {
 });
 
 test.describe('pyramid levels', () => {
-  const openStacked = async (page: import('@playwright/test').Page) => {
+  const openDrawn = async (page: import('@playwright/test').Page) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
-    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await page.getByRole('radio', { name: 'Pyramid' }).click();
     await expect(page.locator('.stk')).toBeVisible();
   };
 
-  test('the outline starts at the objectives; the top goal is the tip of the stacked pyramid', async ({ page }) => {
+  test('the nested list starts at the objectives; the top goal is the tip of the drawn pyramid', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
@@ -433,22 +433,39 @@ test.describe('pyramid levels', () => {
     await expect(page.locator('.tree .trow-title', { hasText: 'Happy life' })).toHaveCount(0);
     // Branches open as deep as before: the objectives inside them are visible.
     await expect(page.locator('.tree .trow-title', { hasText: 'Current job' })).toBeVisible();
-    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await page.getByRole('radio', { name: 'Pyramid' }).click();
     await expect(page.locator('.stk-block[aria-label^="Goal Happy life"]')).toBeVisible();
   });
 
-  test('with only a top goal, the stacked pyramid shows it and the outline says what to add', async ({ page }) => {
+  test('with only a top goal, the drawn pyramid shows it and the nested list says what to add', async ({ page }) => {
     await page.goto('/');
     await page.locator('.quickadd input').fill('Good life');
     await page.locator('.quickadd input').press('Enter');
     await goTo(page, 'Pyramid');
     await expect(page.getByText('Nothing under Good life yet')).toBeVisible();
-    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await page.getByRole('radio', { name: 'Pyramid' }).click();
     await expect(page.locator('.stk-block[aria-label^="Goal Good life"]')).toBeVisible();
   });
 
+  test('every goal at the top gets a pyramid of its own', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByRole('button', { name: 'New item' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: 'Goal', exact: true }).click();
+    await expect(dialog.getByRole('radio', { name: 'At the top of the pyramid' })).toBeChecked();
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Side project');
+    await dialog.getByRole('textbox', { name: 'Name' }).press('Enter');
+    await expect(dialog).toHaveCount(0);
+    if (await page.locator('.detail').count()) await page.getByRole('button', { name: 'Close details' }).click();
+    await page.getByRole('radio', { name: 'Pyramid', exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Pyramid for Happy life' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Pyramid for Side project' })).toBeVisible();
+    await expect(page.locator('.stk-key')).toHaveCount(1);
+  });
+
   test('names that do not fit show on hover (Mac) or on a first tap (iPhone)', async ({ page }) => {
-    await openStacked(page);
+    await openDrawn(page);
     const peek = page.locator('.stk-peek');
     const cut = page.locator('.stk-block[aria-label^="Initiative Raise customer satisfaction"]');
     if (isPhone(page)) {

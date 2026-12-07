@@ -42,9 +42,23 @@ export interface StackLayout {
 /** The deepest a branch is drawn; deeper items are folded into the row above. */
 export const MAX_ROWS = 6;
 
-export function layoutStack(ix: Index, showFinished: boolean): StackLayout {
-  const keep = (i: Item) => i.status !== 'dropped' && !i.ongoing && (showFinished || isOpen(i) || hasOpenBelow(i));
+/** Whether an item is drawn: anything not dropped that is open, or has open work below, unless finished work is shown too. */
+function keeper(ix: Index, showFinished: boolean) {
   const hasOpenBelow = (i: Item): boolean => childrenOf(ix, i.id).some((c) => c.status !== 'dropped' && (isOpen(c) || hasOpenBelow(c)));
+  return (i: Item) => i.status !== 'dropped' && (showFinished || isOpen(i) || hasOpenBelow(i));
+}
+
+/** One pyramid for each goal at the top that has anything to show. */
+export function layoutStacks(ix: Index, showFinished: boolean): { goal: Item; layout: StackLayout }[] {
+  const keep = keeper(ix, showFinished);
+  return roots(ix)
+    .filter(keep)
+    .map((goal) => ({ goal, layout: layoutStack(ix, goal, showFinished) }));
+}
+
+/** The pyramid under one goal, with the goal as its tip. */
+export function layoutStack(ix: Index, goal: Item, showFinished: boolean): StackLayout {
+  const keep = keeper(ix, showFinished);
   const kids = (i: Item, row: number) => (row + 1 >= MAX_ROWS ? [] : childrenOf(ix, i.id).filter(keep));
 
   const weights = new Map<string, number>();
@@ -55,9 +69,7 @@ export function layoutStack(ix: Index, showFinished: boolean): StackLayout {
     return w;
   };
 
-  const tops = roots(ix).filter(keep);
-  const total = tops.reduce((n, t) => n + weight(t, 0), 0);
-  if (!total) return { blocks: [], rows: 0 };
+  const total = weight(goal, 0);
 
   const blocks: StackBlock[] = [];
   const isLeafTask = (i: Item, row: number) => i.kind === 'task' && kids(i, row).length === 0;
@@ -80,11 +92,7 @@ export function layoutStack(ix: Index, showFinished: boolean): StackLayout {
       x += weights.get(c.id)! / total;
     }
   };
-  let x = 0;
-  for (const t of tops) {
-    place(t, 0, x);
-    x += weights.get(t.id)! / total;
-  }
+  place(goal, 0, 0);
   // Tasks form the base, whatever level they hang from; everything else keeps its own row.
   const tasks = blocks.filter((b) => isLeafTask(b.item, b.row));
   const others = blocks.filter((b) => !tasks.includes(b));

@@ -486,9 +486,9 @@ export function Settings() {
       </Group>
 
       <Group title="Pyramid">
-        <Row label="Levels open in the outline">
+        <Row label="Levels open in the nested list">
           <Choice
-            label="Levels open in the outline"
+            label="Levels open in the nested list"
             value={s.openDepth}
             onChange={(openDepth) => set({ openDepth })}
             options={[
@@ -499,11 +499,11 @@ export function Settings() {
             ]}
           />
         </Row>
-        <Row label="Dates in the outline">
-          <Switch label="Dates in the outline" on={s.showDates} onChange={(showDates) => set({ showDates })} />
+        <Row label="Dates in the nested list">
+          <Switch label="Dates in the nested list" on={s.showDates} onChange={(showDates) => set({ showDates })} />
         </Row>
-        <Row label="Progress bars in the outline">
-          <Switch label="Progress bars in the outline" on={s.showProgress} onChange={(showProgress) => set({ showProgress })} />
+        <Row label="Progress bars in the nested list">
+          <Switch label="Progress bars in the nested list" on={s.showProgress} onChange={(showProgress) => set({ showProgress })} />
         </Row>
         <Row label="Path under each task">
           <Switch label="Path under each task" on={s.showPaths} onChange={(showPaths) => set({ showPaths })} />

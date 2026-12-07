@@ -45,7 +45,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'pyramid',
     title: 'When plans change: Pyramid and Timeline',
-    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Outline to Stacked to see the whole pyramid as one triangle: the goal at the tip, each level a band split into its items and filled as work gets done, and tasks along the base in the colour of how they stand. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
+    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Nested to Pyramid to see each goal as a triangle of its own: the goal at the tip, each level a band split into its items and filled as work gets done, and tasks along the base in the colour of how they stand. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
   },
   {
     icon: 'search',
@@ -151,8 +151,8 @@ export function About() {
         <p>
           Under each item you can add anything of a lower level, so a branch can be as deep or as shallow as it
           needs: a task can sit straight under an objective. An objective can also hold smaller objectives, and an
-          initiative smaller initiatives. To change the level of an item, tap its icon. The Pyramid outline starts
-          below the goal; Stacked shows the goal at the tip.
+          initiative smaller initiatives. To change the level of an item, tap its icon. The Nested list starts
+          below the goal; Pyramid shows the goal at the tip.
         </p>
       </section>
 

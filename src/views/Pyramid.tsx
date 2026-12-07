@@ -20,7 +20,7 @@ const INDENT = 16;
 export function Pyramid() {
   const { ix } = useData();
   const { expanded, selectedId, pyramidMode } = useUi();
-  const stacked = pyramidMode === 'stack';
+  const drawn = pyramidMode === 'pyramid';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
   const [menu, setMenu] = useState<{ type: 'add' | 'kind'; item: Item; depth: number; anchor: HTMLElement } | null>(null);
@@ -30,7 +30,7 @@ export function Pyramid() {
   const settings = useSettings();
   /** Branches open as deep as set in Settings, until the user opens or closes them. */
   const isExpanded = (id: string, depth: number) => expanded[id] ?? depth < settings.openDepth;
-  // The one top goal is left out of the outline (it is the tip of the stacked view), so rows start one level down.
+  // The one top goal is left out of the nested list (it is the tip of the drawn pyramid), so rows start one level down.
   const lift = topSkipped(ix) ? 1 : 0;
   const f = useFilter('pyramid');
   const filtering = isFiltering(f);
@@ -43,7 +43,7 @@ export function Pyramid() {
   const canDrag = !filtering && f.sort === 'manual';
   const keep = (i: Item) =>
     (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i));
-  // The top goal the outline leaves out, when it is shown at all (it is still the tip of the stacked view).
+  // The top goal the nested list leaves out, when it is shown at all (it is still the tip of the drawn pyramid).
   const skippedTop = lift ? roots(ix)[0] : undefined;
   const topShown = !!skippedTop && keep(skippedTop);
   const rows = useMemo(
@@ -91,7 +91,7 @@ export function Pyramid() {
           <Icon name="plus" size={16} /> New item
         </button>
         <div className="seg seg-small seg-nowrap" role="radiogroup" aria-label="Show the pyramid as">
-          {(['outline', 'stack'] as const).map((m) => (
+          {(['nested', 'pyramid'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -100,7 +100,7 @@ export function Pyramid() {
               className={`seg-btn${pyramidMode === m ? ' is-on' : ''}`}
               onClick={() => setPyramidMode(m)}
             >
-              {m === 'outline' ? 'Outline' : 'Stacked'}
+              {m === 'nested' ? 'Nested' : 'Pyramid'}
             </button>
           ))}
         </div>
@@ -113,7 +113,7 @@ export function Pyramid() {
         sorts={['manual', 'title', 'end', 'start', 'status', 'kind', 'progress', 'rating', 'created', 'updated']}
       />
 
-      {stacked && (rows.length > 0 || topShown) ? (
+      {drawn && (rows.length > 0 || topShown) ? (
         <Stack showFinished={showClosed} highlight={tf} />
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">

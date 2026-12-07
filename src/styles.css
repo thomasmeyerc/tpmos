@@ -4267,6 +4267,11 @@ kbd {
   position: relative;
 }
 
+/* Each goal is its own pyramid, with room between them. */
+.stk-canvas + .stk-canvas {
+  margin-top: 28px;
+}
+
 .stk-svg {
   display: block;
   overflow: visible;
