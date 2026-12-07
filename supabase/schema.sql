@@ -14,7 +14,7 @@ create table if not exists public.items (
   end_date      date,
   planned_date  date,
   repeat_rule   text check (repeat_rule in ('daily', 'weekdays', 'weekly', 'monthly')),
-  pinned        boolean not null default false,
+  pinned        boolean not null default false,  -- no longer used; kept so older rows and devices still work
   ongoing       boolean not null default false,
   rating        smallint check (rating between 1 and 5),
   rated_at      timestamptz,

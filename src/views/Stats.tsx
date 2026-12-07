@@ -7,7 +7,7 @@ import { computeStats, niceMax, RANGE_LABEL, type Range } from '../lib/stats';
 import { RATING_LABEL, STATUS_LABEL, type Status } from '../lib/types';
 import { ongoingItems } from '../lib/tree';
 import { RatingBadge, RatingHistory } from '../components/Rating';
-import { openItem, setScope, useData, useUi } from '../state';
+import { openItem, useData } from '../state';
 import { ViewHead } from '../components/ViewHead';
 
 const RANGES: Range[] = ['week', 'month', 'quarter', 'year'];
@@ -160,12 +160,11 @@ const STATUS_ORDER: Status[] = ['done', 'active', 'todo', 'blocked'];
 
 export function Stats() {
   const { ix, logs } = useData();
-  const { scopeId } = useUi();
   const [range, setRange] = useState<Range>('month');
   const now = today();
-  const s = useMemo(() => computeStats(ix, logs.values(), scopeId, range, now), [ix, logs, scopeId, range, now]);
+  const s = useMemo(() => computeStats(ix, logs.values(), range, now), [ix, logs, range, now]);
 
-  const ongoing = useMemo(() => ongoingItems(ix, scopeId), [ix, scopeId]);
+  const ongoing = useMemo(() => ongoingItems(ix), [ix]);
   const rated = ongoing.filter((i) => i.rating);
   const delta = s.done - s.donePrev;
   const bestDay = s.byWeekday.indexOf(Math.max(...s.byWeekday));
@@ -338,7 +337,7 @@ export function Stats() {
               const share = b.progress.total ? Math.round((b.progress.done / b.progress.total) * 100) : null;
               return (
                 <li key={b.item.id}>
-                  <button type="button" className="rank-name" onClick={() => setScope(b.item.id)} title={`Focus on ${b.item.title}`}>
+                  <button type="button" className="rank-name" onClick={() => openItem(b.item.id)} title={`Open ${b.item.title}`}>
                     <KindIcon kind={b.item.kind} size={16} />
                     <span>{b.item.title}</span>
                   </button>

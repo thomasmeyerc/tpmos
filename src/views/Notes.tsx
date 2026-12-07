@@ -473,7 +473,7 @@ export function Notes() {
 
   return (
     <div className={`view view-wide notesview${open ? ' has-note' : ''}`}>
-      <ViewHead title="Notes" focus={false}>
+      <ViewHead title="Notes">
         <button type="button" className="btn btn-primary" onClick={create}>
           <Icon name="plus" size={16} /> New note
         </button>

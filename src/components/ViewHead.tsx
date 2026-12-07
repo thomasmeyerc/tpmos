@@ -1,27 +1,9 @@
 import type { ReactNode } from 'react';
-import { LocationBar } from './Location';
 
-/**
- * The heading of every view. On screens that follow the pyramid, the location bar above the
- * title always shows where you are and leads anywhere else.
- */
-export function ViewHead({
-  title,
-  aside,
-  summary,
-  children,
-  focus = true,
-}: {
-  title: string;
-  aside?: string;
-  summary?: string;
-  children?: ReactNode;
-  /** False on screens that are not limited to a branch of the pyramid. */
-  focus?: boolean;
-}) {
+/** The heading of every view: the title, tools beside it and a one-line summary below. */
+export function ViewHead({ title, aside, summary, children }: { title: string; aside?: string; summary?: string; children?: ReactNode }) {
   return (
     <header className="viewhead">
-      {focus && <LocationBar />}
       <div className="viewhead-row">
         <h1>
           {title}

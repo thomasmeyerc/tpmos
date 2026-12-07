@@ -30,7 +30,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'habit',
     title: 'Every day: Habits',
-    text: 'Tick off today\'s habits with the round check and keep your streaks going. The ring at the top fills as you go, and the row below it shows the last seven days. Each habit has its own seven days: tap an earlier day to record one you forgot. History shows the last months as a calendar, darker the more you kept. Habits that are not due yet wait under Coming up, and standards are rated instead of ticked.',
+    text: 'Tick off today\'s habits with the round check and keep your streaks going. The ring at the top fills as you go, and the row below it shows the last seven days. Each habit has its own seven days: tap an earlier day to record one you forgot. History shows the last months as a calendar, darker the more you kept. Habits that are not due yet wait under Coming up, and paused ones under Paused until you resume them.',
   },
   {
     icon: 'stats',
@@ -45,17 +45,12 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'pyramid',
     title: 'When plans change: Pyramid and Timeline',
-    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Outline to Stacked to see the whole pyramid as one triangle: the goal at the tip, each level a band split into its items and filled as work gets done, and tasks along the base in the colour of how they stand. Double-click a block to zoom into it. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
-  },
-  {
-    icon: 'pin',
-    title: 'To concentrate: Focus',
-    text: 'Open any item and use the pin at the top to add it to Focus. It becomes a shortcut, and choosing it narrows every view to that branch. Drag the shortcuts to put them in the order you like. Pin Current job and TPMos becomes your work system; choose Everything to see your whole life again.',
+    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Outline to Stacked to see the whole pyramid as one triangle: the goal at the tip, each level a band split into its items and filled as work gets done, and tasks along the base in the colour of how they stand. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
   },
   {
     icon: 'search',
-    title: 'To find anything: Jump to',
-    text: 'Search every item and note by name and open it straight away. On a Mac, press ⌘K.',
+    title: 'To find anything: Search',
+    text: 'Find any goal, objective, initiative or task by name and open it straight away. On a Mac, press ⌘K.',
   },
   {
     icon: 'settings',
@@ -80,7 +75,7 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
   {
     icon: 'habit',
     title: 'Habits',
-    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. A standard, like “No phone at dinner”, never finishes and is rated instead. Habits can sit in the pyramid (a long run under Run a half marathon) or on their own, and they live in Habits, not in To do.',
+    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. Something you keep up, like “No phone at dinner”, is a daily habit too. Habits can sit in the pyramid (a long run under Run a half marathon) or on their own, and they live in Habits, not in To do.',
     example: 'Stretch every morning, long run every week',
   },
 ];
@@ -127,7 +122,7 @@ function PyramidFigure() {
 export function About() {
   return (
     <div className="view about">
-      <ViewHead title="How the pyramid works" focus={false} />
+      <ViewHead title="How the pyramid works" />
 
       <p className="lead">
         TPMos keeps everything you do connected to one goal. Big aims sit at the top and get broken down, level by
@@ -222,12 +217,12 @@ export function About() {
 
       <section className="section">
         <h2 className="about-h">
-          <Icon name="ongoing" size={22} /> Ongoing items and standards
+          <Icon name="ongoing" size={22} /> Ongoing objectives and initiatives
         </h2>
         <p>
-          For things that never finish, like “Don’t snack on weekdays”. Make an item ongoing in its details: it then
-          has no end and no status. You rate how it is going instead. An ongoing task is a standard and is listed in
-          Habits; an ongoing objective or initiative stays in the pyramid.
+          For things that never finish, like “Answer customers within one working day”. Make an objective or initiative
+          ongoing in its details: it then has no end and no status. You rate how it is going instead. At task level,
+          what keeps going is a habit.
         </p>
         <div className="ratescale" aria-hidden="true">
           {RATINGS.map((r) => (

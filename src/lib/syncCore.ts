@@ -58,7 +58,6 @@ export interface ItemRow {
   end_date: string | null;
   planned_date: string | null;
   repeat_rule: string | null;
-  pinned: boolean;
   ongoing: boolean;
   rating: number | null;
   rated_at: string | null;
@@ -98,7 +97,6 @@ export function itemToRow(i: Item): ItemRow {
     end_date: i.end,
     planned_date: i.planned,
     repeat_rule: i.repeat,
-    pinned: i.pinned,
     ongoing: !!i.ongoing,
     rating: i.rating ?? null,
     rated_at: i.ratedAt ?? null,
@@ -123,7 +121,6 @@ export function itemFromRow(r: ItemRow): Item {
     end: r.end_date,
     planned: r.planned_date,
     repeat: r.repeat_rule as Item['repeat'],
-    pinned: r.pinned,
     ongoing: !!r.ongoing,
     rating: r.rating ?? null,
     ratedAt: r.rated_at ? iso(r.rated_at) : null,

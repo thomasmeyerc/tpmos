@@ -374,7 +374,7 @@ export function Settings() {
 
   return (
     <div className="view settings">
-      <ViewHead title="Settings" focus={false} />
+      <ViewHead title="Settings" />
 
       <section className="section" id="sync" ref={syncRef}>
         <h2 className="section-title">Sync between devices</h2>

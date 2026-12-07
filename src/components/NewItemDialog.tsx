@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { defaultChildKind, pathOf, roots, visibleRows } from '../lib/tree';
+import { pathOf, roots, visibleRows } from '../lib/tree';
 import { KINDS, KIND_LABEL, parentKinds, type Item, type Kind } from '../lib/types';
-import { store, useData, useUi } from '../state';
+import { store, useData } from '../state';
 import { Icon, KindIcon } from './bits';
 import { articleFor } from './Menus';
 
@@ -28,19 +28,17 @@ export function NewItemDialog({
   onClose: () => void;
 }) {
   const { ix } = useData();
-  const { scopeId } = useUi();
-  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
   // There is one goal, at the top; new items go below it unless there is none yet.
   const tops = roots(ix);
   const top = tops.length === 1 ? tops[0] : undefined;
   const [kind, setKind] = useState<Kind>(
-    initialKind ?? (scope ? defaultChildKind(scope) : top ? 'objective' : 'goal'),
+    initialKind ?? (top ? 'objective' : 'goal'),
   );
   const [title, setTitle] = useState(initialTitle);
   const [query, setQuery] = useState('');
   const fitsFor = (k: Kind, p: Item) => parentKinds(k).includes(p.kind);
   const fits = (p: Item) => fitsFor(kind, p);
-  const defaultPlace = (k: Kind): Place => (scope && fitsFor(k, scope) ? scope.id : top && fitsFor(k, top) ? top.id : null);
+  const defaultPlace = (k: Kind): Place => (top && fitsFor(k, top) ? top.id : null);
   const [place, setPlace] = useState<Place>(() => defaultPlace(kind));
   const input = useRef<HTMLInputElement>(null);
 
@@ -58,7 +56,7 @@ export function NewItemDialog({
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return visibleRows(ix, null, () => true, (i) => i.kind !== 'task')
+    return visibleRows(ix, () => true, (i) => i.kind !== 'task')
       .filter((r) => fits(r.item))
       .filter((r) => !q || pathOf(ix, r.item.id).some((p) => p.title.toLowerCase().includes(q)));
     // eslint-disable-next-line react-hooks/exhaustive-deps

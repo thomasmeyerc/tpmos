@@ -41,11 +41,11 @@ export function roots(ix: Index): Item[] {
 }
 
 /**
- * A habit: a task that repeats or runs on as a standard to keep, inside the pyramid or not.
- * Habits live in their own view and stay out of To do. A repeating chore is still a chore.
+ * A habit: a task that repeats and is ticked off, inside the pyramid or not. Habits live in their
+ * own view and stay out of To do. A repeating chore is still a chore.
  */
 export function isHabit(item: Item): boolean {
-  return item.kind === 'task' && !item.chore && (!!item.repeat || !!item.ongoing);
+  return item.kind === 'task' && !item.chore && !!item.repeat;
 }
 
 /** A task that just needs doing. Chores stay outside the pyramid on purpose. */
@@ -81,10 +81,6 @@ export function descendants(ix: Index, id: string): Item[] {
 
 export function isUnder(ix: Index, item: Item, ancestorId: string): boolean {
   return pathOf(ix, item.id).some((p) => p.id === ancestorId);
-}
-
-export function inScope(ix: Index, item: Item, scopeId: string | null): boolean {
-  return scopeId === null || isUnder(ix, item, scopeId);
 }
 
 export function isOpen(item: Item): boolean {
@@ -150,13 +146,11 @@ function hasDroppedAncestor(ix: Index, item: Item): boolean {
   return pathOf(ix, item.id).some((p) => p.id !== item.id && p.status === 'dropped');
 }
 
-/** Open tasks that belong to the current scope. Unfiled tasks belong to every scope. */
-export function openTasks(ix: Index, scopeId: string | null): Item[] {
+/** Open tasks, leaving out those under something dropped. */
+export function openTasks(ix: Index): Item[] {
   const out: Item[] = [];
   for (const it of ix.byId.values()) {
     if (it.kind !== 'task' || !isOpen(it) || it.ongoing) continue;
-    const top = parentOf(ix, it) === null;
-    if (!top && !inScope(ix, it, scopeId)) continue;
     if (hasDroppedAncestor(ix, it)) continue;
     out.push(it);
   }
@@ -164,16 +158,15 @@ export function openTasks(ix: Index, scopeId: string | null): Item[] {
 }
 
 /** What To do lists: open tasks that move the pyramid, and chores. Habits are left out. */
-export function todoTasks(ix: Index, scopeId: string | null): Item[] {
-  return openTasks(ix, scopeId).filter((t) => !isHabit(t));
+export function todoTasks(ix: Index): Item[] {
+  return openTasks(ix).filter((t) => !isHabit(t));
 }
 
-/** Habits in the focus, plus the ones outside the pyramid, which belong to every focus. */
-export function habitItems(ix: Index, scopeId: string | null): Item[] {
+/** Every habit, in the pyramid or on its own. Paused ones only when asked for. */
+export function habitItems(ix: Index, withPaused = false): Item[] {
   const out: Item[] = [];
   for (const it of ix.byId.values()) {
-    if (!isHabit(it) || it.status === 'dropped') continue;
-    if (parentOf(ix, it) !== null && !inScope(ix, it, scopeId)) continue;
+    if (!isHabit(it) || (it.status === 'dropped' && !withPaused)) continue;
     if (hasDroppedAncestor(ix, it)) continue;
     out.push(it);
   }
@@ -197,13 +190,13 @@ export function needsCheckIn(it: Item, now: Day): boolean {
 }
 
 /**
- * Ongoing items in the focus that are still running, the ones most in need of attention first:
+ * Ongoing items that are still running, the ones most in need of attention first:
  * never rated, then the lowest rating, then the oldest check-in.
  */
-export function ongoingItems(ix: Index, scopeId: string | null): Item[] {
+export function ongoingItems(ix: Index): Item[] {
   const out: Item[] = [];
   for (const it of ix.byId.values()) {
-    if (!it.ongoing || !isOpen(it) || !inScope(ix, it, scopeId) || hasDroppedAncestor(ix, it)) continue;
+    if (!it.ongoing || !isOpen(it) || hasDroppedAncestor(ix, it)) continue;
     out.push(it);
   }
   return out.sort(
@@ -245,17 +238,15 @@ export interface Row {
 }
 
 /** True when the outline leaves out the one top goal and starts at the objectives below it. */
-export function topSkipped(ix: Index, scopeId: string | null): boolean {
-  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
-  const top = scope ? [scope] : roots(ix);
-  // Several top goals (or a focus further down) keep their own row, so nothing gets mixed up.
+export function topSkipped(ix: Index): boolean {
+  const top = roots(ix);
+  // Several top goals keep their own row, so nothing gets mixed up.
   return top.length === 1 && top[0].kind === 'goal' && top[0].parentId === null;
 }
 
 /** The pyramid as visible rows, honouring which branches are expanded. */
 export function visibleRows(
   ix: Index,
-  scopeId: string | null,
   expanded: (id: string, depth: number) => boolean,
   keep: (item: Item) => boolean = () => true,
   /** Sorts each set of siblings; without it the pyramid's own order is kept. */
@@ -268,9 +259,8 @@ export function visibleRows(
   skipTop = false,
 ): Row[] {
   const rows: Row[] = [];
-  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
-  const top = scope ? [scope] : roots(ix);
-  const skip = skipTop && topSkipped(ix, scopeId);
+  const top = roots(ix);
+  const skip = skipTop && topSkipped(ix);
   const shift = skip ? 1 : 0;
   const walk = (list: Item[], depth: number) => {
     if (depth > 64) return;

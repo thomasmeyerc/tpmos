@@ -13,7 +13,7 @@ export function MovePicker({ item, onClose }: { item: Item; onClose: () => void 
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return visibleRows(ix, null, () => true, (i) => i.kind !== 'task')
+    return visibleRows(ix, () => true, (i) => i.kind !== 'task')
       .filter((r) => !isUnder(ix, r.item, item.id))
       .filter((r) => !q || pathOf(ix, r.item.id).some((p) => p.title.toLowerCase().includes(q)));
   }, [ix, item.id, query]);

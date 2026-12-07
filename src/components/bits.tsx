@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { relativeDate, today } from '../lib/dates';
 import { pathOf, type Index, type Progress } from '../lib/tree';
 import { KIND_LABEL, STATUS_LABEL, type Item, type Kind, type Status } from '../lib/types';
-import { store, useUi } from '../state';
+import { store } from '../state';
 
 const PATHS: Record<string, ReactNode> = {
   today: (
@@ -109,7 +109,6 @@ const PATHS: Record<string, ReactNode> = {
   repeat: <path d="M17 3.5 20 6.5l-3 3M4 11V9.5a3 3 0 0 1 3-3h13M7 20.5l-3-3 3-3M20 13v1.5a3 3 0 0 1-3 3H4" />,
   back: <path d="m15 6-6 6 6 6" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
-  all: <path d="M4 6h16M4 12h16M4 18h16" />,
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {
@@ -186,11 +185,7 @@ export function Bar({ p, compact = false }: { p: Progress; compact?: boolean }) 
  * so a long path keeps those and shortens the top.
  */
 export function Crumbs({ ix, item }: { ix: Index; item: Item }) {
-  const { scopeId } = useUi();
-  let path = pathOf(ix, item.id).slice(0, -1);
-  // Inside a focus, everything above it is already shown in the heading.
-  const at = path.findIndex((p) => p.id === scopeId);
-  if (at >= 0) path = path.slice(at + 1);
+  const path = pathOf(ix, item.id).slice(0, -1);
   if (!path.length) return null;
   // Only the level right above; the whole path is in the tooltip.
   return (

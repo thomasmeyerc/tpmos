@@ -5,9 +5,9 @@ async () => {
   const day = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
   const iso = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return d.toISOString(); };
   let n = 0; const items = [];
-  const mk = (id, parentId, kind, title, extra = {}) => { items.push({ id, parentId, kind, title, notes: '', status: 'todo', start: null, end: null, planned: null, repeat: null, pinned: false, sort: n++, createdAt: iso(-30), updatedAt: iso(-1), completedAt: null, deleted: false, ...extra }); };
+  const mk = (id, parentId, kind, title, extra = {}) => { items.push({ id, parentId, kind, title, notes: '', status: 'todo', start: null, end: null, planned: null, repeat: null, sort: n++, createdAt: iso(-30), updatedAt: iso(-1), completedAt: null, deleted: false, ...extra }); };
   mk('g1', null, 'goal', 'Happy life', { status: 'active' });
-  mk('a1', 'g1', 'objective', 'Health', { status: 'active', pinned: true });
+  mk('a1', 'g1', 'objective', 'Health', { status: 'active' });
   mk('a2', 'g1', 'objective', 'Wealth', { status: 'active' });
   mk('a3', 'g1', 'objective', 'Happiness', { status: 'todo' });
   mk('h1', 'a1', 'objective', 'Run a half marathon in May', { status: 'active', start: day(-40), end: day(160) });
@@ -16,7 +16,7 @@ async () => {
   mk('w1', 'a2', 'objective', 'Career development', { status: 'active' });
   mk('w1t1', 'w1', 'task', 'Finish the negotiation course', { status: 'dropped' });
   mk('w2', 'a2', 'objective', 'Job search', { status: 'todo' });
-  mk('w3', 'a2', 'objective', 'Current job', { status: 'active', pinned: true, start: day(-60), end: day(300) });
+  mk('w3', 'a2', 'objective', 'Current job', { status: 'active', start: day(-60), end: day(300) });
   mk('o1', 'w3', 'initiative', 'Raise customer satisfaction to 90%', { status: 'active', start: day(-45), end: day(120) });
   mk('i1', 'o1', 'initiative', 'Customer feedback survey', { status: 'active', start: day(-45), end: day(20) });
   mk('i1t1', 'i1', 'task', 'Analyse the October survey answers', { status: 'done', completedAt: iso(0) });
@@ -34,12 +34,12 @@ async () => {
   mk('o3t1', 'o3', 'task', 'Walk through the tools', { status: 'done', completedAt: iso(-8) });
   mk('o3t2', 'o3', 'task', 'Hand over the weekly report', { status: 'done', completedAt: iso(-6) });
   mk('x1', null, 'task', 'Renew passport', { planned: day(0) });
-  // Ongoing items, rated over the last weeks.
+  // More habits, and an ongoing initiative rated over the last weeks.
   mk('h2', 'a1', 'objective', 'Lose weight', { status: 'active' });
-  mk('h2o1', 'h2', 'task', "Don't snack on weekdays", { ongoing: true, status: 'active', rating: 4, ratedAt: iso(-2) });
-  mk('h2o2', 'h2', 'task', 'Walk 8,000 steps a day', { ongoing: true, status: 'active', rating: 2, ratedAt: iso(-9) });
+  mk('h2o1', 'h2', 'task', "Don't snack on weekdays", { repeat: 'weekdays', planned: day(0) });
+  mk('h2o2', 'h2', 'task', 'Walk 8,000 steps a day', { repeat: 'daily', planned: day(0) });
   mk('w3o1', 'w3', 'initiative', 'Answer customers within one working day', { ongoing: true, status: 'active', rating: 5, ratedAt: iso(-1) });
-  mk('a3o1', 'a3', 'task', 'Phone a friend every week', { ongoing: true, status: 'active' });
+  mk('a3o1', 'a3', 'task', 'Phone a friend every week', { repeat: 'weekly', planned: day(1) });
   // A few weeks of finished work at varied days and hours, so the statistics have something to show.
   const parents = ['i1', 'i1', 'i1', 'o3', 'i3', 'h1', 'w1'];
   for (let k = 0; k < 70; k++) {
@@ -51,7 +51,7 @@ async () => {
     mk('d' + k, parents[k % parents.length], 'task', 'Finished task ' + (k + 1), { status: 'done', completedAt: when.toISOString(), createdAt: made.toISOString(), end: k % 3 === 0 ? day(-back + (k % 4) - 1) : null });
   }
   const logs = [];
-  const history = { h2o1: [2, 3, 3, 4, 3, 4], h2o2: [4, 3, 3, 2], w3o1: [3, 4, 4, 5, 5] };
+  const history = { w3o1: [3, 4, 4, 5, 5] };
   for (const [itemId, values] of Object.entries(history)) {
     values.forEach((v, k) => {
       const at = iso(-(values.length - k) * 7 + 5);
@@ -65,6 +65,7 @@ async () => {
   mk('hb1', null, 'task', 'Stretch for 10 minutes', { repeat: 'daily', planned: day(0), createdAt: iso(-40) });
   mk('hb2', 'a1', 'task', 'Read 20 pages', { repeat: 'weekdays', planned: day(0), createdAt: iso(-40) });
   mk('hb3', null, 'task', 'Plan the week', { repeat: 'weekly', planned: day(3), createdAt: iso(-40) });
+  mk('hb4', null, 'task', 'Meditate', { repeat: 'daily', planned: day(-20), status: 'dropped', createdAt: iso(-60) });
   const ticks = { hb1: [1, 2, 3, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 18, 19, 20, 22, 25], hb2: [1, 2, 3, 6, 7, 8, 9, 10, 14, 15, 16, 17], hb3: [4, 11, 18, 32], h1t1: [3, 10, 24] };
   for (const [itemId, backs] of Object.entries(ticks)) for (const back of backs) {
     const at = iso(-back);
