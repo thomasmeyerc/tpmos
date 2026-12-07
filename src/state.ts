@@ -47,7 +47,7 @@ export interface Ui {
   /** Branches the user opened or closed by hand; anything else follows the default. */
   expanded: Record<string, boolean>;
   /** How the Pyramid view draws the pyramid. */
-  pyramidMode: 'outline' | 'graph';
+  pyramidMode: 'outline' | 'graph' | 'stack';
   /** The note open in Notes. */
   noteId: string | null;
   /** The filter and sort on each screen that has one. */

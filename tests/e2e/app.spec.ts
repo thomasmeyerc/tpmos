@@ -305,6 +305,21 @@ test.describe('How it works', () => {
   });
 });
 
+test.describe('stacked pyramid', () => {
+  test('draws the pyramid as a triangle, and a block opens its item', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByRole('radio', { name: 'Stacked' }).click();
+    const tip = page.locator('.stk-block[aria-label^="Goal Happy life"]');
+    await expect(tip).toBeVisible();
+    await expect(page.locator('.stk-block')).not.toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+    await page.locator('.stk-block[aria-label^="Objective Wealth"]').click();
+    await expect(page.locator('.detail')).toBeVisible();
+    await expect(page.locator('.detail-title')).toHaveValue('Wealth');
+  });
+});
+
 test.describe('moving to one goal without areas', () => {
   test('an old pyramid with areas is moved on load: areas gone, every level one down', async ({ page }) => {
     // The sample data as it looked before: areas, and goals inside them.

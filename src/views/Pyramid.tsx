@@ -8,6 +8,7 @@ import { isOpen, pathOf, progress, roots, topSkipped, visibleRows } from '../lib
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
 import { Graph } from './Graph';
+import { Stack } from './Stack';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
 import { today } from '../lib/dates';
@@ -20,7 +21,7 @@ const INDENT = 16;
 export function Pyramid() {
   const { ix } = useData();
   const { scopeId, expanded, selectedId, pyramidMode } = useUi();
-  const graph = pyramidMode === 'graph';
+  const graph = pyramidMode === 'graph' || pyramidMode === 'stack';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
   const [menu, setMenu] = useState<{ type: 'add' | 'kind'; item: Item; depth: number; anchor: HTMLElement } | null>(null);
@@ -91,8 +92,8 @@ export function Pyramid() {
         <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
           <Icon name="plus" size={16} /> New item
         </button>
-        <div className="seg seg-small" role="radiogroup" aria-label="Show the pyramid as">
-          {(['outline', 'graph'] as const).map((m) => (
+        <div className="seg seg-small seg-nowrap" role="radiogroup" aria-label="Show the pyramid as">
+          {(['outline', 'graph', 'stack'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -101,7 +102,7 @@ export function Pyramid() {
               className={`seg-btn${pyramidMode === m ? ' is-on' : ''}`}
               onClick={() => setPyramidMode(m)}
             >
-              {m === 'outline' ? 'Outline' : 'Map'}
+              {m === 'outline' ? 'Outline' : m === 'graph' ? 'Map' : 'Stacked'}
             </button>
           ))}
         </div>
@@ -115,7 +116,11 @@ export function Pyramid() {
       />
 
       {graph && (rows.length > 0 || topShown) ? (
-        <Graph showFinished={showClosed} highlight={tf} />
+        pyramidMode === 'stack' ? (
+          <Stack showFinished={showClosed} highlight={tf} />
+        ) : (
+          <Graph showFinished={showClosed} highlight={tf} />
+        )
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">
           <button type="button" className="link" onClick={() => clearFilter('pyramid')}>
