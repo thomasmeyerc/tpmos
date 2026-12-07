@@ -202,10 +202,10 @@ export function Crumbs({ ix, item }: { ix: Index; item: Item }) {
   const at = path.findIndex((p) => p.id === scopeId);
   if (at >= 0) path = path.slice(at + 1);
   if (!path.length) return null;
-  const near = path.slice(-3).map((p) => p.title).join(' › ');
+  // Only the level right above; the whole path is in the tooltip.
   return (
     <span className="crumbs" title={path.map((p) => p.title).join(' › ')}>
-      {path.length > 3 ? `… › ${near}` : near}
+      {path[path.length - 1].title}
     </span>
   );
 }

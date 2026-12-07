@@ -79,6 +79,15 @@ test.describe('To do', () => {
     expect(rows[n].bg).not.toBe(rows[0].bg);
   });
 
+  test('a task shows only the level right above it, not the whole path', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    const row = page.locator('.view > .sheet .row', { hasText: 'Send the survey summary to the team' });
+    const crumbs = row.locator('.crumbs');
+    await expect(crumbs).toHaveText('Customer feedback survey');
+    await expect(crumbs).toHaveAttribute('title', /Current job › .*Customer feedback survey$/);
+  });
+
   test('the Goals filter leaves chores out', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'To do');
