@@ -37,7 +37,7 @@ export async function goTo(page: Page, label: string) {
     await tab.first().click();
     return;
   }
-  await page.locator('.tabs .tab', { hasText: /More|Help|Settings|Timeline|Review|Statistics|Inbox/ }).last().click();
+  await page.locator('.tabs .tab', { hasText: /More|Help|Settings|Timeline|Statistics/ }).last().click();
   await page.getByRole('menuitem', { name: new RegExp(label) }).click();
 }
 
@@ -79,7 +79,7 @@ export async function expectNoSidewaysScroll(page: Page) {
  * Chromium lays some controls out differently from iOS Safari. This adds iOS's habits as
  * zero-priority rules (like a browser default), so the app's own CSS has to handle them.
  */
-export async function mimicIosQuirks(page: Page) {
+async function mimicIosQuirks(page: Page) {
   await page.addStyleTag({
     content: `
       /* iOS date fields keep a built-in minimum width unless the app says otherwise. */

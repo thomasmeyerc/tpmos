@@ -7,7 +7,7 @@ import { RATING_LABEL, type Day, type Item } from '../lib/types';
 import { openItem, store, useData, useFilter, useUi } from '../state';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 /** An ongoing item runs from its start date, or from when it was added. */
 const since = (item: Item): Day => item.start ?? dayOf(item.createdAt);
@@ -190,7 +190,6 @@ export function Timeline() {
     <div className="view view-wide">
       <ViewHead
         title="Timeline"
-        summary="Drag a bar to move it, or its ends to change start and end. Drag across an empty row, or tap it, to give an item dates."
       >
         <label className="toggle">
           <input type="checkbox" checked={withUndated} onChange={(e) => setWithUndated(e.target.checked)} />

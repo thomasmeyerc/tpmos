@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LocationBar } from '../components/Location';
+import { LocationBar } from './Location';
 
 /**
  * The heading of every view. On screens that follow the pyramid, the location bar above the

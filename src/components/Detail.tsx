@@ -17,7 +17,7 @@ import {
 import { logsFor } from '../lib/store';
 import { childrenOf, defaultChildKind, isHabit, pathOf, progress } from '../lib/tree';
 import { habitStats, periodWord } from '../lib/habits';
-import { HabitDots } from './HabitBits';
+import { DayBubbles, HabitGrid } from './HabitBits';
 import {
   KIND_LABEL,
   REPEAT_LABEL,
@@ -30,7 +30,7 @@ import {
   RATINGS,
   RATING_LABEL,
 } from '../lib/types';
-import { openItem, setScope, store, useData } from '../state';
+import { openItem, setScope, store, useData, useSettings } from '../state';
 import { Bar, Check, Icon, KindIcon, QuickAdd } from './bits';
 import { KindMenu } from './Menus';
 import { RatingPanel } from './Rating';
@@ -53,11 +53,17 @@ function useDraft(id: string, value: string, save: (v: string) => void) {
     }
   };
 
+  // Another item: start from its text (the panel is keyed by item, so this is a safety net).
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    setDraft(value);
+  }
+
   // Each item gets its own box, so text typed for one item can never be saved onto another.
   useEffect(() => {
     const b: Box = { draft: value, saved: value, save };
     box.current = b;
-    setDraft(value);
     return () => flushBox(b);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -161,6 +167,7 @@ function QuickDates({ item }: { item: Item }) {
 /** How a repeating habit is going: streaks, the share kept and the last two weeks. */
 function HabitPanel({ item }: { item: Item }) {
   const { logs } = useData();
+  const { weekStartsOn } = useSettings();
   const now = today();
   const s = habitStats(item, logs.values(), now);
   return (
@@ -180,7 +187,8 @@ function HabitPanel({ item }: { item: Item }) {
           <span>kept, last 30 days</span>
         </div>
       </div>
-      <HabitDots item={item} logs={logs.values()} now={now} />
+      <DayBubbles item={item} logs={logs.values()} now={now} />
+      <HabitGrid item={item} logs={logs.values()} now={now} startsOn={weekStartsOn} maxWeeks={20} />
     </div>
   );
 }
@@ -190,7 +198,6 @@ export function Detail({ item }: { item: Item }) {
   const [moving, setMoving] = useState(false);
   const [kindAnchor, setKindAnchor] = useState<HTMLElement | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  useEffect(() => setConfirmDelete(false), [item.id]);
 
   const title = useDraft(item.id, item.title, (v) => store.updateItem(item.id, { title: v.trim() || 'Untitled' }));
   const notes = useDraft(item.id, item.notes, (v) => store.updateItem(item.id, { notes: v }));
@@ -310,15 +317,6 @@ export function Detail({ item }: { item: Item }) {
                 <Icon name="habit" size={15} /> Habit
               </button>
             </div>
-            <p className="hint">
-              {item.chore
-                ? 'Just needs doing. Stays outside the pyramid and shows in To do.'
-                : isHabit(item)
-                  ? 'Runs in the background. Shows in Habits, not in To do. Choose how often under Repeat, or make it ongoing to rate it.'
-                  : item.parentId
-                    ? 'Moves the pyramid forward. Shows in To do with what it serves.'
-                    : 'Not filed yet. Give it a place in the pyramid, or make it a chore.'}
-            </p>
           </div>
         )}
 
@@ -551,5 +549,5 @@ export function Detail({ item }: { item: Item }) {
 }
 
 function article(kind: Kind) {
-  return kind === 'area' || kind === 'objective' || kind === 'initiative' ? 'an' : 'a';
+  return kind === 'objective' || kind === 'initiative' ? 'an' : 'a';
 }

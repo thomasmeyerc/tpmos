@@ -175,10 +175,3 @@ export function comparator(ix: Index, sort: SortKey, desc: boolean): ((a: Item, 
   // Ties fall back to the name, then the manual order, so the list never jumps around.
   return (a, b) => cmp(a, b) || byTitle(a, b) || a.sort - b.sort;
 }
-
-/** Filters and sorts a flat list. */
-export function applyFilter(ix: Index, items: Item[], f: ItemFilter, now: Day): Item[] {
-  const out = items.filter((i) => matches(i, f, now));
-  const cmp = comparator(ix, f.sort, f.desc);
-  return cmp ? out.sort(cmp) : out;
-}

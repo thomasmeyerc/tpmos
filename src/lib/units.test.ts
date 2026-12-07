@@ -13,6 +13,7 @@ import {
 import { daysUntil, dueDay, habitStats, isDue, periodOf, periodWord, recentDays } from './habits';
 import { newBlock } from './notes';
 import { applyOrder, moveTo } from './order';
+import { readSettings } from './settings';
 import { needsAttention } from './tree';
 import { itemFromRow, itemToRow, logFromRow, logToRow, noteFromRow, noteToRow } from './syncCore';
 import type { Day, Item, LogEntry, Note, Repeat } from './types';
@@ -197,5 +198,37 @@ describe('the To do badge', () => {
     expect(needsAttention(t({ planned: '2026-12-10', end: '2026-12-02' }), THU)).toBe(true);
     expect(needsAttention(t({ planned: '2026-12-04' }), THU)).toBe(false);
     expect(needsAttention(t({}), THU)).toBe(false);
+  });
+});
+
+describe('saved settings from an older version', () => {
+  it('drops removed views, settings and levels, and keeps the rest', () => {
+    const s = readSettings({
+      accent: 'blue',
+      menu: ['pyramid', 'today', 'review', 'inbox', 'notes'],
+      menuSeen: ['pyramid', 'today', 'habits', 'timeline', 'review', 'stats', 'inbox', 'notes'],
+      tabs: ['pyramid', 'inbox', 'today', 'review', 'notes'],
+      startView: 'review',
+      horizon: 14,
+      levelNames: { goal: 'Dream', area: 'Area', objective: 'Key result' },
+    });
+    expect(s.accent).toBe('blue');
+    expect(s.menu).toEqual(['pyramid', 'today', 'notes']);
+    expect(s.tabs).toEqual(['pyramid', 'today', 'notes']);
+    expect(s.startView).toBe('last');
+    expect('horizon' in s).toBe(false);
+    expect(s.levelNames).toEqual({ goal: 'Dream', objective: 'Key result', initiative: 'Initiative', task: 'Task' });
+  });
+
+  it('adds a view introduced since, next to its neighbour, only once', () => {
+    const first = readSettings({ menu: ['pyramid', 'today', 'timeline', 'stats', 'notes'] });
+    expect(first.menu).toEqual(['pyramid', 'today', 'habits', 'timeline', 'stats', 'notes']);
+    // Hidden by choice later: it stays hidden.
+    expect(readSettings({ ...first, menu: ['pyramid', 'notes'] }).menu).toEqual(['pyramid', 'notes']);
+  });
+
+  it('falls back to the defaults for anything unreadable', () => {
+    expect(readSettings(null).menu).toEqual(readSettings({}).menu);
+    expect(readSettings({ menu: [] }).menu.length).toBeGreaterThan(0);
   });
 });

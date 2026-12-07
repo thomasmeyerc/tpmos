@@ -326,7 +326,7 @@ h2 {
   color: var(--ink-2);
 }
 
-.navbtn > span:not(.navcount):not(.syncdot),
+.navbtn > span:not(.navcount):not(.sync-problem),
 .scope > span:last-child {
   flex: 1;
   min-width: 0;
@@ -369,27 +369,12 @@ h2 {
   color: var(--ink-3);
 }
 
-.rail-hint {
-  margin: 6px 10px;
-  font-size: calc(12.5px * var(--ts));
-  color: var(--ink-3);
-}
 
-.syncdot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ink-3);
-}
-.syncdot-ok {
-  background: var(--done);
-}
-.syncdot-wait {
-  background: var(--now);
-}
-.syncdot-bad {
-  background: var(--alert);
+/* Shown next to Settings only while sync needs you. */
+.sync-problem {
+  margin-left: auto;
+  font-size: calc(12px * var(--ts));
+  color: var(--alert);
 }
 
 .banner {
@@ -465,39 +450,6 @@ h2 {
   gap: 12px;
 }
 
-.scopepath-unused {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-bottom: 10px;
-  font-size: calc(13px * var(--ts));
-  color: var(--ink-3);
-}
-
-.scopepath > span {
-  display: inline-flex;
-  align-items: center;
-}
-
-.scopepath span[aria-hidden] {
-  margin: 0 7px;
-}
-
-.scopepath button {
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-}
-
-.scopepath strong {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--now-tint);
-  color: var(--now-ink);
-  font-weight: 600;
-}
-
 .section {
   display: flex;
   flex-direction: column;
@@ -517,14 +469,6 @@ h2 {
   font-variant-numeric: tabular-nums;
   font-weight: 400;
   color: var(--ink-3);
-}
-
-.section-late .section-title {
-  color: var(--alert);
-}
-
-.section-now .section-title {
-  color: var(--ink);
 }
 
 .sheet {
@@ -946,6 +890,15 @@ h2 {
   align-self: flex-start;
 }
 
+/* A switch that stays on one line; the header moves it below when there is no room. */
+.seg-nowrap {
+  flex-wrap: nowrap;
+}
+
+.seg-nowrap .seg-btn {
+  white-space: nowrap;
+}
+
 .seg-btn {
   padding: 5px 10px;
   border-radius: 7px;
@@ -1024,15 +977,14 @@ h2 {
 }
 
 /* Type follows the place in the pyramid, not the kind: only the top line gets the display
-   font, so a goal under an area never looks bigger than the area itself.
-   Top 17px bold display > areas, goals, objectives 600 > initiatives 500 > tasks 400. */
+   font, so a smaller objective never looks bigger than the one it sits in.
+   Top 17px bold display > objectives 600 > initiatives 500 > tasks 400. */
 .trow-root .trow-title {
   font: 700 calc(17px * var(--ts))/1.2 var(--display);
   letter-spacing: -0.01em;
 }
 
 .trow-goal:not(.trow-root) .trow-title,
-.trow-area .trow-title,
 .trow-objective .trow-title {
   font-weight: 600;
 }
@@ -1262,16 +1214,6 @@ body.is-dragging * {
   display: none;
 }
 
-.plain-select {
-  border: 0;
-  background: none;
-  font-size: calc(13.5px * var(--ts));
-  font-weight: 600;
-  color: var(--ink-2);
-  padding: 4px 2px;
-  border-radius: 6px;
-}
-
 .detail-body {
   display: flex;
   flex-direction: column;
@@ -1413,8 +1355,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .kids,
-.log,
-.plainlist {
+.log {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1479,11 +1420,6 @@ input[type='date']::-webkit-date-and-time-value {
 .log-entry p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.plainlist li {
-  padding: 4px 2px;
-  color: var(--ink-2);
 }
 
 .detail-actions {
@@ -1632,7 +1568,6 @@ input[type='date']::-webkit-date-and-time-value {
 .tl-row + .tl-row {
   border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
-
 
 .tl-bar {
   position: absolute;
@@ -1889,13 +1824,6 @@ input[type='date']::-webkit-date-and-time-value {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.reflect {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
 }
 
 .welcome {
@@ -2231,8 +2159,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 /* The level icon at the start of a row is the button that changes the type. */
-.kindbtn,
-.gnode-kind {
+.kindbtn {
   flex: none;
   display: grid;
   place-items: center;
@@ -2244,8 +2171,7 @@ input[type='date']::-webkit-date-and-time-value {
   height: 28px;
 }
 
-.kindbtn:hover,
-.gnode-kind:hover {
+.kindbtn:hover {
   background: var(--sunken);
 }
 
@@ -2603,17 +2529,12 @@ input[type='date']::-webkit-date-and-time-value {
 
 /* Rows shown only because something below them matches the filter. */
 .trow.is-context .trow-title,
-.tl-label.is-context .tl-name,
-.mblock.is-dim {
+.tl-label.is-context .tl-name {
   opacity: 0.5;
 }
 
 .trow.is-context .trow-title {
   font-weight: 400;
-}
-
-.bead.is-dim {
-  opacity: 0.25;
 }
 
 .grip.is-off {
@@ -2851,280 +2772,6 @@ kbd {
   }
 }
 
-/* ---------- map (the pyramid as one picture) ---------- */
-
-.mapbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-
-.mapstats {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  color: var(--ink-2);
-}
-
-.mapstats strong {
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.mapstat-bad,
-.mapstat-bad strong {
-  color: var(--alert);
-}
-
-.mapstat-warn strong {
-  color: var(--now-ink);
-}
-
-.map {
-  overflow: auto;
-  max-height: calc(100dvh - 250px);
-  overscroll-behavior: contain;
-  background: var(--paper);
-}
-
-.map-canvas {
-  position: relative;
-}
-
-.mblock {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 9px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-/* The band on top carries the state; the rest of the block stays calm. */
-.mblock::before {
-  content: '';
-  flex: none;
-  height: 5px;
-  background: var(--band);
-}
-
-.mb-todo { --band: var(--line-strong); }
-.mb-active { --band: var(--now); }
-.mb-blocked { --band: var(--alert); }
-.mb-done { --band: var(--done); }
-.mb-dropped { --band: var(--line); }
-.mb-ongoing { --band: var(--r); }
-.mb-ongoing.mb-unrated { --band: repeating-linear-gradient(135deg, var(--ink-3) 0 3px, transparent 3px 7px); }
-
-.mblock.mb-blocked {
-  background: color-mix(in srgb, var(--alert) 7%, var(--surface));
-}
-
-.mblock.is-done {
-  opacity: 0.7;
-}
-
-.mblock.is-selected {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.mblock:hover {
-  box-shadow: inset 0 0 0 1.5px var(--ink-3);
-}
-
-.mblock.is-selected:hover {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.mblock-main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 7px 9px 5px;
-  text-align: left;
-}
-
-.mblock-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
-.mblock-head .kind {
-  width: auto;
-  margin-top: 1px;
-}
-
-.mblock-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: calc(13px * var(--ts));
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.mblock.is-goal .mblock-title {
-  font-family: var(--display);
-  font-size: calc(14.5px * var(--ts));
-  font-weight: 700;
-}
-
-.mblock-m .mblock-title {
-  -webkit-line-clamp: 2;
-  font-size: calc(12px * var(--ts));
-}
-
-.mblock-s .mblock-main {
-  align-items: center;
-  padding: 8px 0 0;
-}
-
-.mblock-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  font-size: calc(12px * var(--ts));
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-
-.mblock-progress {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
-
-.mblock-progress i {
-  display: block;
-  width: 44px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--sunken);
-  overflow: hidden;
-}
-
-.mblock-progress b {
-  display: block;
-  height: 100%;
-  background: var(--ink);
-}
-
-.mblock-rate {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-}
-
-.mblock-empty {
-  color: var(--ink-3);
-}
-
-.mblock-late {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--alert-tint);
-  color: var(--alert);
-  font-weight: 600;
-}
-
-.beads {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 3px;
-  max-height: 23px;
-  padding: 0 9px 7px;
-  overflow: hidden;
-}
-
-.bead {
-  width: 9px;
-  height: 9px;
-  border-radius: 2.5px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1.5px var(--ink-3);
-}
-
-.bead-active { background: var(--now); box-shadow: none; }
-.bead-blocked { background: var(--alert); box-shadow: none; }
-.bead-done { background: var(--done); box-shadow: none; }
-.bead-late { background: var(--surface); box-shadow: inset 0 0 0 2px var(--alert); }
-.bead-ongoing { background: var(--r, var(--ink-3)); box-shadow: none; border-radius: 50%; }
-
-button.bead {
-  position: relative;
-}
-
-/* A larger target than the small square. */
-button.bead::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-}
-
-.beads-more {
-  font-size: calc(10.5px * var(--ts));
-  line-height: 9px;
-  color: var(--ink-3);
-}
-
-.mblock-zoom {
-  position: absolute;
-  top: 9px;
-  right: 5px;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink-2);
-  opacity: 0;
-}
-
-.mblock:hover .mblock-zoom,
-.mblock-zoom:focus-visible {
-  opacity: 1;
-}
-
-.mblock-zoom:hover {
-  background: var(--sunken);
-  color: var(--ink);
-}
-
-@media (hover: none) {
-  .mblock-l .mblock-zoom {
-    opacity: 1;
-  }
-}
-
-.mblock-l .mblock-head {
-  padding-right: 22px;
-}
-
-.maplegend {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .legend {
   list-style: none;
   margin: 0;
@@ -3140,26 +2787,6 @@ button.bead::after {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-
-.legend-label {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.lg-band {
-  width: 18px;
-  height: 5px;
-  border-radius: 2px;
-  background: var(--band);
-}
-
-.lg-ongoing {
-  background: linear-gradient(90deg, var(--r1), var(--r3), var(--r5));
-}
-
-.lg-ratings {
-  display: none;
 }
 
 /* ---------- notes ---------- */
@@ -3249,14 +2876,6 @@ button.bead::after {
 
 .pad {
   padding: 12px 14px;
-}
-
-.notes-pick {
-  display: grid;
-  place-items: center;
-  min-height: 240px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 12px;
 }
 
 .notes-editor {
@@ -3451,11 +3070,6 @@ button.bead::after {
 
 .emoji-grid button:hover {
   background: var(--sunken);
-}
-
-.emoji-hint {
-  max-width: 290px;
-  padding: 8px 6px 2px;
 }
 
 @media (max-width: 760px) {
@@ -3970,7 +3584,6 @@ button.bead::after {
   white-space: nowrap;
 }
 
-
 .pyrfig-side {
   display: flex;
   flex-direction: column;
@@ -4157,12 +3770,6 @@ button.bead::after {
 .setrow-label {
   display: block;
   font-weight: 600;
-}
-
-.setrow-hint {
-  margin-top: 2px;
-  font-size: calc(13px * var(--ts));
-  color: var(--ink-3);
 }
 
 .setrow-control {
@@ -4449,7 +4056,23 @@ button.bead::after {
   .topbar {
     display: flex;
     align-items: center;
-    padding: calc(env(safe-area-inset-top) + 10px) 16px 4px;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px 4px;
+  }
+
+  /*
+   * A solid strip behind the status bar. Without a fixed element there, iOS softens whatever is
+   * just below the status bar with a blurred edge, and the logo sits right in it.
+   */
+  .app::before {
+    content: '';
+    position: fixed;
+    z-index: 70;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top);
+    background: var(--paper);
+    pointer-events: none;
   }
 
   .topbar .brand {
@@ -4764,12 +4387,6 @@ button.bead::after {
   font-weight: 500;
 }
 
-.section-hint {
-  margin: -4px 0 0;
-  font-size: calc(12.5px * var(--ts));
-  color: var(--ink-3);
-}
-
 .habit-add select {
   flex: none;
   max-width: 42%;
@@ -4780,64 +4397,6 @@ button.bead::after {
   background: var(--paper);
   color: var(--ink);
   font-size: calc(13px * var(--ts));
-}
-
-.htiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.htile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 12px 14px;
-  background: var(--surface);
-}
-
-.htile-label {
-  font-size: calc(12.5px * var(--ts));
-  color: var(--ink-2);
-}
-
-.htile strong {
-  font-size: calc(24px * var(--ts));
-  font-weight: 650;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.htile-note {
-  font-size: calc(12px * var(--ts));
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hbar {
-  height: 6px;
-  margin-top: 4px;
-  border-radius: 3px;
-  background: var(--sunken);
-  overflow: hidden;
-}
-
-.hbar i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--done);
-}
-
-.check-round {
-  border-radius: 50%;
 }
 
 .hrow.is-kept .row-title {
@@ -4860,10 +4419,6 @@ button.bead::after {
 
 .hrow-late {
   color: var(--alert);
-}
-
-.hrow-meta {
-  gap: 10px;
 }
 
 .hdots {
@@ -4934,6 +4489,620 @@ button.bead::after {
   margin-top: 6px;
 }
 
+/* ---------- Stacked pyramid ---------- */
+
+/* The name of a block too narrow to show it, above the block. */
+.stk-peek {
+  position: absolute;
+  z-index: 5;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+.stk {
+  margin-top: 8px;
+}
+
+.stk-canvas {
+  position: relative;
+}
+
+.stk-svg {
+  display: block;
+  overflow: visible;
+}
+
+.stk-block {
+  cursor: pointer;
+  outline: none;
+}
+
+.stk-base {
+  fill: color-mix(in srgb, var(--done) 10%, var(--sunken));
+}
+
+.stk-fill {
+  fill: color-mix(in srgb, var(--done) 42%, var(--surface));
+}
+
+/* The gaps between blocks, in the page colour, like the bars of the app's mark. */
+.stk-edge {
+  fill: transparent;
+  stroke: var(--paper);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.stk-block:hover .stk-base {
+  fill: color-mix(in srgb, var(--done) 20%, var(--sunken));
+}
+
+.stk-block.is-selected .stk-edge,
+.stk-block:focus-visible .stk-edge {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.stk-done .stk-base {
+  fill: var(--done);
+}
+
+.stk-today .stk-base {
+  fill: var(--now);
+}
+
+.stk-active .stk-base {
+  fill: color-mix(in srgb, var(--now) 45%, var(--surface));
+}
+
+.stk-late .stk-base,
+.stk-blocked .stk-base {
+  fill: var(--alert);
+}
+
+.stk-todo .stk-base,
+.stk-ongoing .stk-base {
+  fill: var(--sunken);
+}
+
+.stk-block.is-dim {
+  opacity: 0.28;
+}
+
+.stk-label,
+.stk-pct,
+.stk-level {
+  pointer-events: none;
+  font-family: var(--body);
+}
+
+.stk-label {
+  font-size: calc(12.5px * var(--ts));
+  font-weight: 650;
+  fill: var(--ink);
+}
+
+.stk-pct {
+  font-size: calc(11px * var(--ts));
+  font-weight: 600;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On the strong colours of the base the name is light. */
+.stk-done .stk-label,
+.stk-late .stk-label,
+.stk-blocked .stk-label {
+  fill: #fff;
+}
+
+.stk-today .stk-label {
+  fill: var(--now-on);
+}
+
+.stk-level {
+  font-size: calc(11.5px * var(--ts));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  fill: var(--ink-3);
+}
+
+.stk-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(12px * var(--ts));
+  color: var(--ink-2);
+}
+
+.stk-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stk-key i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.stk-key-fill {
+  background: color-mix(in srgb, var(--done) 42%, var(--surface));
+}
+
+.stk-key-today {
+  background: var(--now);
+}
+
+.stk-key-active {
+  background: color-mix(in srgb, var(--now) 45%, var(--surface));
+}
+
+.stk-key-late {
+  background: var(--alert);
+}
+
+.stk-key-todo {
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* ---------- Habits: rings, week strip, day bubbles and the history grid ---------- */
+
+.ring {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+}
+
+.ring > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--sunken);
+}
+
+.ring-fill {
+  fill: none;
+  stroke: var(--done);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.ring-now .ring-fill {
+  stroke: var(--now);
+}
+
+.ring-in {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.hhero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.hhero-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hhero .ring-in strong {
+  font-size: calc(22px * var(--ts));
+  font-weight: 700;
+}
+
+.hhero .ring-in span {
+  font-size: calc(11.5px * var(--ts));
+  color: var(--ink-3);
+}
+
+.hhero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hhero-title {
+  font-family: var(--display);
+  font-size: calc(19px * var(--ts));
+  font-weight: 650;
+}
+
+.hhero.is-all-done .hhero-title {
+  color: var(--done);
+}
+
+.hhero-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: calc(13px * var(--ts));
+  color: var(--ink-2);
+}
+
+.hhero-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hhero-stats b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.hhero-stats .icon {
+  flex: none;
+  color: var(--now);
+}
+
+.hweek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.hweek-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.hweek-name {
+  font-size: calc(11.5px * var(--ts));
+  color: var(--ink-3);
+}
+
+.hweek .ring-in {
+  font-size: calc(12.5px * var(--ts));
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.hweek-day.is-today .hweek-name,
+.hweek-day.is-today .ring-in {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.hweek-day.is-today .ring-track {
+  stroke: var(--line-strong);
+}
+
+.hweek-day.is-future {
+  opacity: 0.45;
+}
+
+/* One habit: the round check, the name, the streak, and the last seven days. */
+.hcard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'check main days streak';
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 8px;
+  padding: 12px 14px;
+}
+
+.hcard .hcheck {
+  grid-area: check;
+}
+
+.hcard-main {
+  grid-area: main;
+}
+
+.hcard .hdays {
+  grid-area: days;
+}
+
+.hcard-streak {
+  grid-area: streak;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 46px;
+}
+
+.hcheck {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-3);
+}
+
+.hcheck::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.hcheck .ring-track {
+  stroke: var(--line-strong);
+}
+
+.hcheck:hover .ring-track {
+  stroke: var(--done);
+}
+
+.hcheck .ring-in {
+  opacity: 0.35;
+  transition: opacity 0.2s, color 0.2s;
+}
+
+.hcheck:hover .ring-in {
+  opacity: 0.7;
+}
+
+.hcheck.is-done .ring {
+  border-radius: 50%;
+  background: var(--done);
+}
+
+.hcheck.is-done .ring-in {
+  opacity: 1;
+  color: #fff;
+}
+
+:root[data-theme="dark"] .hcheck.is-done .ring-in {
+  color: var(--paper);
+}
+
+.hcheck.is-done .ring {
+  animation: hpop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes hpop {
+  0% {
+    transform: scale(0.82);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.hdays {
+  display: flex;
+  gap: 4px;
+}
+
+.hday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 30px;
+  padding: 0;
+  color: var(--ink-3);
+  font-size: calc(11px * var(--ts));
+}
+
+.hday-name {
+  line-height: 1;
+}
+
+.hday-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  font-size: calc(11.5px * var(--ts));
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.hday:hover .hday-dot {
+  border-color: var(--done);
+}
+
+.hday.is-done .hday-dot {
+  border-color: var(--done);
+  background: var(--done);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .hday.is-done .hday-dot {
+  color: var(--paper);
+}
+
+.hday.is-covered .hday-dot {
+  border-color: transparent;
+  background: var(--done-tint);
+  color: var(--done);
+}
+
+.hday.is-off:not(.is-done) .hday-dot,
+.hday.is-before:not(.is-done) .hday-dot {
+  border-style: dashed;
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+
+.hday.is-today .hday-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.hday.is-today:not(.is-done) .hday-dot {
+  border-color: var(--ink-2);
+}
+
+/* The history grid: one column a week. */
+.hgrid-box {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hgrid-box::-webkit-scrollbar {
+  display: none;
+}
+
+.hgrid {
+  display: grid;
+  grid-template-columns: 16px;
+  grid-auto-columns: 13px;
+  grid-template-rows: 16px;
+  grid-auto-rows: 13px;
+  gap: 3px;
+  width: max-content;
+  margin: 0 auto;
+}
+
+.hgrid-corner {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.hgrid-month {
+  grid-row: 1;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: calc(10.5px * var(--ts));
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.hgrid-wd {
+  grid-column: 1;
+  font-size: calc(10px * var(--ts));
+  line-height: 13px;
+  color: var(--ink-3);
+}
+
+.hcell {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--sunken);
+}
+
+.hcell.l1 {
+  background: color-mix(in srgb, var(--done) 30%, var(--sunken));
+}
+
+.hcell.l2 {
+  background: color-mix(in srgb, var(--done) 52%, var(--sunken));
+}
+
+.hcell.l3 {
+  background: color-mix(in srgb, var(--done) 76%, var(--sunken));
+}
+
+.hcell.l4 {
+  background: var(--done);
+}
+
+.hcell.is-none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.hcell.is-future {
+  background: transparent;
+  box-shadow: none;
+}
+
+.hcell.is-today {
+  box-shadow: inset 0 0 0 2px var(--ink-2);
+}
+
+.hgrid-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 10px;
+  font-size: calc(11px * var(--ts));
+  color: var(--ink-3);
+}
+
+.hgrid-legend span {
+  margin: 0 4px;
+}
+
+.habit-panel .hdays {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+
+.habit-panel .hgrid-box {
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .hcard {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'check main streak'
+      'days days days';
+  }
+
+  .hcard .hdays {
+    justify-content: space-between;
+    padding-left: 54px;
+  }
+
+  .hhero-top {
+    gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-fill,
+  .hcheck.is-done .ring {
+    transition: none;
+    animation: none;
+  }
+}
+
 .split-mix-goals {
   background: var(--series);
   color: #fff;
@@ -4977,32 +5146,6 @@ button.bead::after {
 }
 
 @media (max-width: 760px) {
-  .htiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .htile {
-    padding: 10px;
-  }
-
-  .htile strong {
-    font-size: calc(20px * var(--ts));
-  }
-
-  /* On a phone the dots give way to the title; the streak stays at the end of the row. */
-  .row.hrow {
-    flex-wrap: nowrap;
-  }
-
-  .hrow .row-meta {
-    flex-basis: auto;
-    padding-left: 0;
-  }
-
-  .hrow .hdots {
-    display: none;
-  }
-
   .habit-ranks li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -5021,23 +5164,6 @@ button.bead::after {
   height: 1px;
   margin: 4px 6px;
   background: var(--line);
-}
-
-.menu-text small .syncdot {
-  display: inline-block;
-  margin-right: 3px;
-  vertical-align: 1px;
-}
-
-/* Sync needs attention: a dot on the More tab, where Settings now lives. */
-.tab-dot {
-  position: absolute;
-  top: -1px;
-  right: -3px;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--paper);
-  box-sizing: content-box;
 }
 
 /* ---------- Focus: drag to reorder ---------- */

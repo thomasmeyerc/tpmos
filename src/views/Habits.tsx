@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Crumbs, Empty, Icon } from '../components/bits';
-import { HabitDots, StreakBadge } from '../components/HabitBits';
+import { DayBubbles, HabitsGrid, Ring, StreakBadge, WeekStrip } from '../components/HabitBits';
 import { OngoingList } from '../components/OngoingList';
 import { daysUntil, FREQ_LABEL, habitStats, isDue, periodWord, type HabitStats } from '../lib/habits';
 import { relativeDate, today } from '../lib/dates';
 import { habitItems, needsCheckIn, type Index } from '../lib/tree';
 import type { Item, LogEntry, Repeat } from '../lib/types';
 import { openItem, store, useData, useSettings, useUi } from '../state';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 type Freq = Repeat | 'standard';
 const FREQS: Freq[] = ['daily', 'weekdays', 'weekly', 'monthly', 'standard'];
@@ -21,10 +21,10 @@ function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<st
   const wait = daysUntil(item, now);
   const tick = () => (s.doneToday ? store.undoHabitToday(item.id) : store.setStatus(item.id, 'done'));
   return (
-    <div className={`row hrow${selectedId === item.id ? ' is-selected' : ''}${s.doneToday ? ' is-kept' : ''}`} onClick={() => openItem(item.id)}>
+    <div className={`row hrow hcard${selectedId === item.id ? ' is-selected' : ''}${s.doneToday ? ' is-kept' : ''}`} onClick={() => openItem(item.id)}>
       <button
         type="button"
-        className={`check check-round${s.doneToday ? ' is-done' : ''}`}
+        className={`hcheck${s.doneToday ? ' is-done' : ''}`}
         role="checkbox"
         aria-checked={s.doneToday}
         aria-label={s.doneToday ? `Undo today's ${item.title}` : `Done: ${item.title}`}
@@ -33,9 +33,11 @@ function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<st
           tick();
         }}
       >
-        {s.doneToday && <Icon name="check" size={14} />}
+        <Ring value={s.doneToday ? 1 : 0} size={40} stroke={3}>
+          <Icon name="check" size={18} />
+        </Ring>
       </button>
-      <div className="row-main">
+      <div className="row-main hcard-main">
         <button type="button" className="row-title" onClick={() => openItem(item.id)}>
           <span>{item.title || 'Untitled'}</span>
         </button>
@@ -52,10 +54,10 @@ function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<st
           )}
         </span>
       </div>
-      <div className="row-meta hrow-meta">
-        <HabitDots item={item} logs={logs.values()} now={now} />
+      <span className="hcard-streak">
         <StreakBadge s={s} />
-      </div>
+      </span>
+      <DayBubbles item={item} logs={logs.values()} now={now} />
     </div>
   );
 }
@@ -113,6 +115,7 @@ function AddHabit({ scope }: { scope: Item | undefined }) {
 export function Habits() {
   const { ix, logs } = useData();
   const { scopeId } = useUi();
+  const { weekStartsOn } = useSettings();
   const now = today();
   const all = useMemo(() => habitItems(ix, scopeId), [ix, scopeId]);
   const repeating = all.filter((h) => h.repeat && !h.ongoing);
@@ -133,6 +136,8 @@ export function Habits() {
     return !best || s.current > best.s.current ? { item: h, s } : best;
   }, null);
   const staleStandards = standards.filter((h) => needsCheckIn(h, now)).length;
+  const allDone = todayList.length > 0 && doneToday === todayList.length;
+  const daily = repeating.filter((h) => h.repeat === 'daily' || h.repeat === 'weekdays');
 
   return (
     <div className="view">
@@ -146,33 +151,38 @@ export function Habits() {
               ]
                 .filter(Boolean)
                 .join(', ')
-            : 'The things you keep doing in the background. They stay out of To do.'
+            : undefined
         }
       />
 
       <AddHabit scope={scopeId ? ix.byId.get(scopeId) : undefined} />
 
       {repeating.length > 0 && (
-        <div className="htiles">
-          <div className="htile">
-            <span className="htile-label">Today</span>
-            <strong>
-              {doneToday}/{todayList.length}
-            </strong>
-            <div className="hbar" aria-hidden="true">
-              <i style={{ width: `${todayList.length ? (doneToday / todayList.length) * 100 : 0}%` }} />
+        <div className={`hhero${allDone ? ' is-all-done' : ''}`}>
+          <div className="hhero-top">
+            <Ring value={todayList.length ? doneToday / todayList.length : 0} size={92} stroke={8}>
+              <strong>
+                {doneToday}/{todayList.length}
+              </strong>
+              <span>today</span>
+            </Ring>
+            <div className="hhero-text">
+              <strong className="hhero-title">
+                {allDone ? 'All done today' : todayList.length ? `${todayList.length - doneToday} to go today` : 'Nothing due today'}
+              </strong>
+              <div className="hhero-stats">
+                <span>
+                  <Icon name="flame" size={14} />
+                  <b>{top && top.s.current ? top.s.current : 0}</b>
+                  {top && top.s.current ? ` ${periodWord(top.s.repeat, top.s.current)}, ${top.item.title}` : ' best running streak'}
+                </span>
+                <span>
+                  <b>{total ? `${Math.round((kept / total) * 100)}%` : 'New'}</b> kept, last 30 days
+                </span>
+              </div>
             </div>
           </div>
-          <div className="htile">
-            <span className="htile-label">Kept, last 30 days</span>
-            <strong>{total ? `${Math.round((kept / total) * 100)}%` : 'New'}</strong>
-            <span className="htile-note">{total ? `${kept} of ${total} times` : 'Shows after the first day'}</span>
-          </div>
-          <div className="htile">
-            <span className="htile-label">Best running streak</span>
-            <strong>{top && top.s.current ? top.s.current : 0}</strong>
-            <span className="htile-note">{top && top.s.current ? `${top.item.title}, ${periodWord(top.s.repeat, top.s.current)}` : 'Tick a habit to start one'}</span>
-          </div>
+          <WeekStrip habits={repeating} logs={logs.values()} now={now} />
         </div>
       )}
 
@@ -207,8 +217,25 @@ export function Habits() {
           <h2 className="section-title">
             Standards <span className="section-count">{standards.length}</span>
           </h2>
-          <p className="section-hint">Things you keep up rather than tick off. Rate how each one is going.</p>
           <OngoingList ix={ix} items={standards} />
+        </section>
+      )}
+
+      {daily.length > 0 && (
+        <section className="section">
+          <h2 className="section-title">History</h2>
+          <div className="sheet pad">
+            <HabitsGrid habits={daily} logs={logs.values()} now={now} startsOn={weekStartsOn} />
+            <div className="hgrid-legend" aria-hidden="true">
+              <span>Fewer kept</span>
+              <i className="hcell l0" />
+              <i className="hcell l1" />
+              <i className="hcell l2" />
+              <i className="hcell l3" />
+              <i className="hcell l4" />
+              <span>All kept</span>
+            </div>
+          </div>
         </section>
       )}
 

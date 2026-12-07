@@ -157,3 +157,67 @@ export function isDue(item: Item, now: Day): boolean {
 export function daysUntil(item: Item, now: Day): number {
   return Math.max(0, diffDays(now, dueDay(item, now)));
 }
+
+export interface HabitDay {
+  day: Day;
+  done: boolean;
+  /** A weekend for a weekday habit: nothing is expected. */
+  off: boolean;
+  /** Before the habit existed. */
+  before: boolean;
+  /** After today. */
+  future: boolean;
+  /** Falls in a kept week or month of a weekly or monthly habit, without a tick of its own. */
+  covered: boolean;
+}
+
+/** Every day from `from` to `to` for one habit, with what happened on it. */
+export function habitDays(item: Item, logs: Iterable<LogEntry>, from: Day, to: Day, now: Day): HabitDay[] {
+  const days = doneDays(logs, item.id);
+  const repeat = item.repeat ?? 'daily';
+  const created = dayOf(item.createdAt);
+  const keptPeriods = new Set<string>();
+  if (repeat === 'weekly' || repeat === 'monthly') for (const d of days) keptPeriods.add(periodOf(d, repeat)!);
+  const out: HabitDay[] = [];
+  for (let d = from, i = 0; d <= to && i < 1000; d = addDays(d, 1), i++) {
+    const done = days.has(d);
+    out.push({
+      day: d,
+      done,
+      off: repeat === 'weekdays' && isWeekend(d),
+      before: d < created && !done,
+      future: d > now,
+      covered: !done && keptPeriods.has(periodOf(d, repeat) ?? ''),
+    });
+  }
+  return out;
+}
+
+/** Whether a habit is expected on a given day: daily habits every day, weekday habits Monday to Friday. */
+export function expectedOn(item: Item, day: Day): boolean {
+  if (day < dayOf(item.createdAt)) return false;
+  if (item.repeat === 'daily') return true;
+  if (item.repeat === 'weekdays') return !isWeekend(day);
+  return false;
+}
+
+/**
+ * For each day, how many of the daily and weekday habits were expected and how many were kept.
+ * Weekly and monthly habits have no single day, so they are left out.
+ */
+export function dayScores(items: Item[], logs: Iterable<LogEntry>, days: Day[]): Map<Day, { due: number; kept: number }> {
+  const list = [...logs];
+  const done = new Map(items.map((h) => [h.id, doneDays(list, h.id)]));
+  const out = new Map<Day, { due: number; kept: number }>();
+  for (const day of days) {
+    let due = 0;
+    let kept = 0;
+    for (const h of items) {
+      if (!expectedOn(h, day)) continue;
+      due++;
+      if (done.get(h.id)!.has(day)) kept++;
+    }
+    out.set(day, { due, kept });
+  }
+  return out;
+}

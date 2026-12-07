@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { expectNoSidewaysScroll, goTo, isPhone, openWithSample, watchErrors } from './helpers';
 
-const VIEWS = ['Pyramid', 'To do', 'Habits', 'Timeline', 'Review', 'Statistics', 'Inbox', 'Notes', 'How it works', 'Settings'];
+const VIEWS = ['Pyramid', 'To do', 'Habits', 'Timeline', 'Statistics', 'Notes', 'How it works', 'Settings'];
 
 test.describe('every screen', () => {
   for (const view of VIEWS) {
@@ -108,6 +109,22 @@ test.describe('Habits', () => {
     await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
     await row.getByRole('checkbox').click();
     await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('an earlier day can be ticked from the day row, and the week strip and history show it', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Habits');
+    const row = page.locator('.hrow', { hasText: 'Weekly status mail' });
+    const first = row.locator('.hday').first();
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    // Ticking an earlier day leaves today open.
+    await expect(row.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.hhero .hweek-day')).toHaveCount(7);
+    await expect(page.locator('.hgrid')).toBeVisible();
   });
 
   test('a new habit appears under Today, a standard under Standards', async ({ page }) => {
@@ -258,7 +275,8 @@ test.describe('pyramid outline type', () => {
       const levels = [...byLevel.keys()].sort((a, b) => a - b);
       return levels.slice(1).map((l) => Math.round(byLevel.get(l)! - byLevel.get(l - 1)!));
     });
-    expect(steps.length).toBeGreaterThan(1);
+    // The outline opens two levels (objectives and what sits in them), so there is at least one step.
+    expect(steps.length).toBeGreaterThan(0);
     for (const s of steps) expect(s).toBe(16);
   });
 });
@@ -272,8 +290,8 @@ test.describe('How it works', () => {
     );
     await goTo(page, 'How it works');
     const bars = page.locator('.pyrfig-bars li');
-    // The top is the one life goal by name, so the word Goal appears only once.
-    await expect(bars).toHaveText(['Happy life', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
+    // The levels as the app names them, from the one goal down; there are no areas.
+    await expect(bars).toHaveText(['Goal', 'Objective', 'Initiative', 'Task']);
     for (const bar of await bars.all()) {
       const kind = bar.locator('.kind');
       const name = (await kind.getAttribute('aria-label'))!;
@@ -284,6 +302,48 @@ test.describe('How it works', () => {
     expect(new Set(bgs).size).toBe(1);
     // Names of things that are no longer in the app.
     await expect(page.locator('.view')).not.toContainText('Graph');
+    await expect(page.locator('.view')).not.toContainText('Map');
+  });
+});
+
+test.describe('stacked pyramid', () => {
+  test('draws the pyramid as a triangle, and a block opens its item', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByRole('radio', { name: 'Stacked' }).click();
+    const tip = page.locator('.stk-block[aria-label^="Goal Happy life"]');
+    await expect(tip).toBeVisible();
+    await expect(page.locator('.stk-block')).not.toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+    await page.locator('.stk-block[aria-label^="Objective Wealth"]').click();
+    await expect(page.locator('.detail')).toBeVisible();
+    await expect(page.locator('.detail-title')).toHaveValue('Wealth');
+  });
+});
+
+test.describe('moving to one goal without areas', () => {
+  test('an old pyramid with areas is moved on load: areas gone, every level one down', async ({ page }) => {
+    // The sample data as it looked before: areas, and goals inside them.
+    const old = readFileSync(new URL('../../scripts/preview-seed.js', import.meta.url), 'utf8')
+      .replace('location.reload();', '')
+      .replace(/mk\('(a[123])', 'g1', 'objective'/g, "mk('$1', 'g1', 'area'")
+      .replace(/mk\('(h1|h2|w1|w2|w3)', '(\w+)', 'objective'/g, "mk('$1', '$2', 'goal'")
+      .replace(/mk\('(o1|o2|o3|w3o1)', '(\w+)', 'initiative'/g, "mk('$1', '$2', 'objective'");
+    expect(old).toContain("'area', 'Health'");
+    await page.goto('/');
+    await expect(page.locator('.main')).toBeVisible();
+    await page.evaluate(`(${old})()`);
+    await page.reload();
+    await goTo(page, 'Pyramid');
+    const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
+    await expect(top.first()).toHaveText('Run a half marathon in May');
+    await expect(page.locator('.tree .trow-title', { hasText: /^Health$/ })).toHaveCount(0);
+    const kind = (title: string) =>
+      page.locator('.tree .trow', { hasText: title }).first().locator('.kind').getAttribute('aria-label');
+    expect(await kind('Current job')).toBe('Objective');
+    await goTo(page, 'Settings');
+    await expect(page.locator('.deleted-list li', { hasText: 'Health' })).toHaveCount(0);
+    await expect(page.getByText('Area', { exact: true })).toHaveCount(0);
   });
 });
 
@@ -291,10 +351,13 @@ test.describe('Recently deleted', () => {
   test('deleting the whole pyramid can be undone from Settings', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
-    await page.locator('.tree .trow-title', { hasText: 'Happy life' }).first().click();
+    // The top goal is the tip of the stacked pyramid.
+    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await page.locator('.stk-block[aria-label^="Goal Happy life"]').click();
     await page.locator('.detail').getByRole('button', { name: 'Delete' }).click();
     await page.locator('.detail').getByRole('button', { name: /^Delete this/ }).click();
-    await expect(page.locator('.tree .trow-title', { hasText: 'Health' })).toHaveCount(0);
+    await expect(page.locator('.stk-block')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Outline' }).click();
 
     await goTo(page, 'Settings');
     const row = page.locator('.deleted-list li', { hasText: 'Happy life' });
@@ -377,6 +440,55 @@ test.describe('Focus order', () => {
     const list = isPhone(page) ? '.scopes' : '.rail';
     await page.locator(`${list} [data-reorder-id]`, { hasText: 'Health' }).click();
     await expect(page.locator(`${list} .scope.is-on`)).toHaveText('Health');
+  });
+});
+
+test.describe('pyramid levels', () => {
+  const openStacked = async (page: import('@playwright/test').Page) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await expect(page.locator('.stk')).toBeVisible();
+  };
+
+  test('the outline starts at the objectives; the top goal is the tip of the stacked pyramid', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
+    await expect(top).toHaveText([/Health/, /Wealth/, /Happiness/]);
+    await expect(page.locator('.tree .trow-title', { hasText: 'Happy life' })).toHaveCount(0);
+    // Branches open as deep as before: the objectives inside them are visible.
+    await expect(page.locator('.tree .trow-title', { hasText: 'Current job' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await expect(page.locator('.stk-block[aria-label^="Goal Happy life"]')).toBeVisible();
+  });
+
+  test('with only a top goal, the stacked pyramid shows it and the outline says what to add', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.quickadd input').fill('Good life');
+    await page.locator('.quickadd input').press('Enter');
+    await goTo(page, 'Pyramid');
+    await expect(page.getByText('Nothing under Good life yet')).toBeVisible();
+    await page.getByRole('radio', { name: 'Stacked' }).click();
+    await expect(page.locator('.stk-block[aria-label^="Goal Good life"]')).toBeVisible();
+  });
+
+  test('names that do not fit show on hover (Mac) or on a first tap (iPhone)', async ({ page }) => {
+    await openStacked(page);
+    const peek = page.locator('.stk-peek');
+    const cut = page.locator('.stk-block[aria-label^="Initiative Raise customer satisfaction"]');
+    if (isPhone(page)) {
+      await cut.tap();
+      await expect(peek).toHaveText('Raise customer satisfaction to 90%');
+      await expect(page.locator('.detail')).toHaveCount(0);
+      await cut.tap();
+      await expect(page.locator('.detail')).toBeVisible();
+    } else {
+      await cut.hover();
+      await expect(peek).toHaveText('Raise customer satisfaction to 90%');
+      await page.mouse.move(0, 0);
+      await expect(peek).toHaveCount(0);
+    }
   });
 });
 

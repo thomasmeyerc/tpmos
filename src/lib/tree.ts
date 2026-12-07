@@ -53,11 +53,6 @@ export function isChore(item: Item): boolean {
   return item.kind === 'task' && !!item.chore && item.parentId === null;
 }
 
-/** Everything that has not been filed under the pyramid yet. Chores and habits have a home of their own. */
-export function inbox(ix: Index): Item[] {
-  return childrenOf(ix, null).filter((i) => i.kind !== 'goal' && !isChore(i) && !isHabit(i));
-}
-
 /** From the top of the pyramid down to the item itself. */
 export function pathOf(ix: Index, id: string): Item[] {
   const path: Item[] = [];
@@ -137,9 +132,7 @@ export function defaultChildKind(parent: Item | null): Kind {
   if (!parent) return 'task';
   switch (parent.kind) {
     case 'goal':
-      return parent.parentId === null ? 'area' : 'objective';
-    case 'area':
-      return 'goal';
+      return 'objective';
     case 'objective':
       return 'initiative';
     default:
@@ -187,15 +180,6 @@ export function habitItems(ix: Index, scopeId: string | null): Item[] {
   return out.sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
 }
 
-export interface TodayBuckets {
-  overdue: Item[];
-  today: Item[];
-  active: Item[];
-  upcoming: Item[];
-  doneToday: Item[];
-  ongoing: Item[];
-}
-
 /** A rating older than this many days asks for a fresh check-in (set in Settings). */
 let staleDays = 7;
 
@@ -240,34 +224,6 @@ export function needsAttention(it: Item, now: Day): boolean {
   return d !== null && d <= now;
 }
 
-export function todayBuckets(ix: Index, scopeId: string | null, now: Day, horizonDays = 7): TodayBuckets {
-  const b: TodayBuckets = { overdue: [], today: [], active: [], upcoming: [], doneToday: [], ongoing: ongoingItems(ix, scopeId) };
-  const horizon = addDays(now, horizonDays);
-  for (const it of openTasks(ix, scopeId)) {
-    if (it.end && it.end < now) b.overdue.push(it);
-    else if ((it.planned && it.planned <= now) || it.end === now) b.today.push(it);
-    else if (it.status === 'active') b.active.push(it);
-    else {
-      const day = attentionDay(it);
-      if (day && day <= horizon) b.upcoming.push(it);
-    }
-  }
-  for (const it of ix.byId.values()) {
-    if (it.kind !== 'task' || it.status !== 'done' || !it.completedAt) continue;
-    if (dayOf(it.completedAt) !== now) continue;
-    if (parentOf(ix, it) !== null && !inScope(ix, it, scopeId)) continue;
-    b.doneToday.push(it);
-  }
-  const byDay = (a: Item, c: Item) =>
-    (attentionDay(a) ?? '9999').localeCompare(attentionDay(c) ?? '9999') || a.sort - c.sort;
-  b.overdue.sort(byDay);
-  b.today.sort((a, c) => Number(c.status === 'active') - Number(a.status === 'active') || byDay(a, c));
-  b.active.sort(byDay);
-  b.upcoming.sort(byDay);
-  b.doneToday.sort((a, c) => (c.completedAt ?? '').localeCompare(a.completedAt ?? ''));
-  return b;
-}
-
 /** New dates for a repeating task once the current occurrence is done. */
 export function rollForward(it: Item, now: Day): Pick<Item, 'start' | 'end' | 'planned'> {
   if (!it.repeat) return { start: it.start, end: it.end, planned: it.planned };
@@ -288,6 +244,14 @@ export interface Row {
   hasChildren: boolean;
 }
 
+/** True when the outline leaves out the one top goal and starts at the objectives below it. */
+export function topSkipped(ix: Index, scopeId: string | null): boolean {
+  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
+  const top = scope ? [scope] : roots(ix);
+  // Several top goals (or a focus further down) keep their own row, so nothing gets mixed up.
+  return top.length === 1 && top[0].kind === 'goal' && top[0].parentId === null;
+}
+
 /** The pyramid as visible rows, honouring which branches are expanded. */
 export function visibleRows(
   ix: Index,
@@ -296,114 +260,34 @@ export function visibleRows(
   keep: (item: Item) => boolean = () => true,
   /** Sorts each set of siblings; without it the pyramid's own order is kept. */
   order: ((a: Item, b: Item) => number) | null = null,
+  /**
+   * Leave out the one top goal and start at the level below it. The top goal is
+   * the reason for everything, so it adds a level of indent without telling anything new.
+   * Branches still open as if it were there, so the open-depth setting means the same.
+   */
+  skipTop = false,
 ): Row[] {
   const rows: Row[] = [];
+  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
+  const top = scope ? [scope] : roots(ix);
+  const skip = skipTop && topSkipped(ix, scopeId);
+  const shift = skip ? 1 : 0;
   const walk = (list: Item[], depth: number) => {
     if (depth > 64) return;
     for (const item of order ? [...list].sort(order) : list) {
       if (!keep(item)) continue;
       const kids = childrenOf(ix, item.id);
       rows.push({ item, depth, hasChildren: kids.some(keep) });
-      if (kids.length && expanded(item.id, depth)) walk(kids, depth + 1);
+      if (kids.length && expanded(item.id, depth + shift)) walk(kids, depth + 1);
     }
   };
-  const scope = scopeId ? ix.byId.get(scopeId) : undefined;
-  walk(scope ? [scope] : roots(ix), 0);
+  // The left-out top goal still decides what is shown below it, as its own row would.
+  if (skip) {
+    if (keep(top[0])) walk(childrenOf(ix, top[0].id), 0);
+  } else walk(top, 0);
   return rows;
 }
 
-export interface WeekReview {
-  ongoing: Item[];
-  finished: Item[];
-  repeatsDone: { item: Item; count: number }[];
-  slipped: Item[];
-  blocked: Item[];
-  quiet: Item[];
-  nextWeek: Item[];
-  unplanned: Item[];
-}
-
-/**
- * What a weekly review needs to look at, for the week starting `monday`.
- * "Quiet" means work that is marked in progress but has shown no movement for two weeks.
- */
-export function weekReview(
-  ix: Index,
-  logs: Iterable<LogEntry>,
-  scopeId: string | null,
-  monday: Day,
-  now: Day,
-): WeekReview {
-  const sunday = addDays(monday, 6);
-  const nextMon = addDays(monday, 7);
-  const nextSun = addDays(monday, 13);
-  const within = (it: Item) =>
-    (parentOf(ix, it) === null && it.kind !== 'goal') || inScope(ix, it, scopeId);
-
-  const finished: Item[] = [];
-  const blocked: Item[] = [];
-  const lastMove = new Map<string, string>();
-  const touch = (id: string, iso: string) => {
-    for (const p of pathOf(ix, id)) {
-      if ((lastMove.get(p.id) ?? '') < iso) lastMove.set(p.id, iso);
-    }
-  };
-  for (const it of ix.byId.values()) {
-    if (it.completedAt) touch(it.id, it.completedAt);
-    touch(it.id, it.createdAt);
-    if (!within(it)) continue;
-    if (it.status === 'done' && it.completedAt) {
-      const d = dayOf(it.completedAt);
-      if (d >= monday && d <= sunday) finished.push(it);
-    }
-    if (it.status === 'blocked') blocked.push(it);
-  }
-
-  const repeatCount = new Map<string, number>();
-  for (const l of logs) {
-    if (l.deleted) continue;
-    const it = ix.byId.get(l.itemId);
-    if (!it) continue;
-    touch(it.id, l.at);
-    if (l.kind === 'done' && within(it)) {
-      const d = dayOf(l.at);
-      if (d >= monday && d <= sunday) repeatCount.set(it.id, (repeatCount.get(it.id) ?? 0) + 1);
-    }
-  }
-
-  const quietBefore = addDays(now, -14);
-  const quiet: Item[] = [];
-  for (const it of ix.byId.values()) {
-    if (it.kind === 'task' || it.status !== 'active' || it.ongoing || !within(it)) continue;
-    const moved = lastMove.get(it.id);
-    if (moved && dayOf(moved) < quietBefore) quiet.push(it);
-  }
-
-  const open = openTasks(ix, scopeId);
-  const slipped = open.filter((t) => (t.end && t.end < now) || (t.planned && t.planned < now));
-  const nextWeek = open.filter((t) => {
-    const d = attentionDay(t);
-    return d !== null && d >= nextMon && d <= nextSun;
-  });
-  const unplanned = open
-    .filter((t) => !t.planned && !t.end && parentOf(ix, t)?.status === 'active')
-    .slice(0, 12);
-
-  const byDay = (a: Item, c: Item) => (attentionDay(a) ?? '').localeCompare(attentionDay(c) ?? '');
-  finished.sort((a, c) => (c.completedAt ?? '').localeCompare(a.completedAt ?? ''));
-  slipped.sort(byDay);
-  nextWeek.sort(byDay);
-  return {
-    ongoing: ongoingItems(ix, scopeId),
-    finished,
-    repeatsDone: [...repeatCount].map(([id, count]) => ({ item: ix.byId.get(id)!, count })),
-    slipped,
-    blocked,
-    quiet,
-    nextWeek,
-    unplanned,
-  };
-}
 
 /** The most recent ratings of an ongoing item, oldest first. */
 export function ratingHistory(logs: Iterable<LogEntry>, itemId: string, n = 12): { at: string; value: number }[] {

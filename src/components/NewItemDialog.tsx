@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { pathOf, visibleRows } from '../lib/tree';
+import { defaultChildKind, pathOf, roots, visibleRows } from '../lib/tree';
 import { KINDS, KIND_LABEL, parentKinds, type Item, type Kind } from '../lib/types';
 import { store, useData, useUi } from '../state';
 import { Icon, KindIcon } from './bits';
 import { articleFor } from './Menus';
 
-/** null = top of the pyramid (goals) or the inbox (anything else). */
+/** null = top of the pyramid (goals) or not placed yet (anything else). */
 type Place = string | null;
 
 /**
@@ -30,14 +30,18 @@ export function NewItemDialog({
   const { ix } = useData();
   const { scopeId } = useUi();
   const scope = scopeId ? ix.byId.get(scopeId) : undefined;
+  // There is one goal, at the top; new items go below it unless there is none yet.
+  const tops = roots(ix);
+  const top = tops.length === 1 ? tops[0] : undefined;
   const [kind, setKind] = useState<Kind>(
-    initialKind ?? (scope ? KINDS.find((k) => parentKinds(k).includes(scope.kind)) ?? 'task' : 'goal'),
+    initialKind ?? (scope ? defaultChildKind(scope) : top ? 'objective' : 'goal'),
   );
   const [title, setTitle] = useState(initialTitle);
   const [query, setQuery] = useState('');
-  const fits = (p: Item) => parentKinds(kind).includes(p.kind);
-  const defaultPlace = (): Place => (scope && fits(scope) ? scope.id : null);
-  const [place, setPlace] = useState<Place>(defaultPlace);
+  const fitsFor = (k: Kind, p: Item) => parentKinds(k).includes(p.kind);
+  const fits = (p: Item) => fitsFor(kind, p);
+  const defaultPlace = (k: Kind): Place => (scope && fitsFor(k, scope) ? scope.id : top && fitsFor(k, top) ? top.id : null);
+  const [place, setPlace] = useState<Place>(() => defaultPlace(kind));
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -45,12 +49,12 @@ export function NewItemDialog({
     input.current?.select();
   }, []);
 
-  // A new type may not fit where it was going to be placed.
-  useEffect(() => {
+  /** A new type may not fit where it was going to be placed; then it goes to its usual place. */
+  const chooseKind = (k: Kind) => {
+    setKind(k);
     const p = place ? ix.byId.get(place) : null;
-    if (place && (!p || !fits(p))) setPlace(defaultPlace());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind]);
+    if (place && (!p || !fitsFor(k, p))) setPlace(defaultPlace(k));
+  };
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -68,7 +72,7 @@ export function NewItemDialog({
     onClose();
   };
 
-  const nowhere = kind === 'goal' ? 'At the top of the pyramid' : 'In the inbox, to place later';
+  const nowhere = kind === 'goal' ? 'At the top of the pyramid' : 'Not placed yet';
 
   return (
     <div className="modal-back" onClick={onClose}>
@@ -98,7 +102,7 @@ export function NewItemDialog({
               role="radio"
               aria-checked={kind === k}
               className={`kindpick-opt${kind === k ? ' is-on' : ''}`}
-              onClick={() => setKind(k)}
+              onClick={() => chooseKind(k)}
             >
               <KindIcon kind={k} size={20} />
               {KIND_LABEL[k]}

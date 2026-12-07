@@ -6,7 +6,7 @@ export type TextSize = 'small' | 'default' | 'large' | 'larger';
 export type Density = 'comfortable' | 'compact';
 export type NoteFont = 'sans' | 'serif' | 'mono';
 /** The views that can be placed and ordered in the menu. */
-export type MenuView = 'pyramid' | 'today' | 'habits' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes';
+export type MenuView = 'pyramid' | 'today' | 'habits' | 'timeline' | 'stats' | 'notes';
 
 export interface Settings {
   theme: ThemeChoice;
@@ -38,8 +38,6 @@ export interface Settings {
   /** The Focus shortcuts in the order dragged into; newly pinned ones follow the rest. */
   pinOrder: string[];
 
-  /** How many days ahead To do looks. */
-  horizon: number;
   showDoneToday: boolean;
   /** After this many days an ongoing rating asks for a new check-in. */
   checkInDays: number;
@@ -48,13 +46,12 @@ export interface Settings {
   clock: '24h' | '12h';
 }
 
-export const MENU_VIEWS: MenuView[] = ['pyramid', 'today', 'habits', 'timeline', 'review', 'stats', 'inbox', 'notes'];
+export const MENU_VIEWS: MenuView[] = ['pyramid', 'today', 'habits', 'timeline', 'stats', 'notes'];
 /** The views that existed before the menu remembered what it had seen. */
-const FIRST_VIEWS: MenuView[] = ['pyramid', 'today', 'timeline', 'review', 'stats', 'inbox', 'notes'];
+const FIRST_VIEWS: MenuView[] = ['pyramid', 'today', 'timeline', 'stats', 'notes'];
 
 export const DEFAULT_LEVEL_NAMES: Record<Kind, string> = {
   goal: 'Goal',
-  area: 'Area',
   objective: 'Objective',
   initiative: 'Initiative',
   task: 'Task',
@@ -79,7 +76,6 @@ export const DEFAULTS: Settings = {
   showPaths: true,
   levelNames: { ...DEFAULT_LEVEL_NAMES },
   pinOrder: [],
-  horizon: 7,
   showDoneToday: true,
   checkInDays: 7,
   weekStartsOn: 1,
@@ -88,15 +84,29 @@ export const DEFAULTS: Settings = {
 
 const KEY = 'lifeos.settings';
 
-/** Reads saved settings, keeping only values that are still valid, so an old copy never breaks the app. */
 function load(): Settings {
-  let saved: Partial<Settings> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return readSettings(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
   } catch {
     // Settings are a convenience; defaults are used without them.
+    return readSettings({});
   }
-  const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES, ...(saved.levelNames ?? {}) } };
+}
+
+/**
+ * Turns a saved copy of the settings into valid settings, so an old copy never breaks the app:
+ * settings and views that were removed are dropped, and views added since join the menu once.
+ */
+export function readSettings(stored: unknown): Settings {
+  const saved = (stored && typeof stored === 'object' ? stored : {}) as Partial<Settings>;
+  const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES } };
+  // Settings that no longer exist are dropped rather than carried along.
+  for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete (s as unknown as Record<string, unknown>)[k];
+  // Only the levels that exist; a name kept from a removed level (Area) is dropped.
+  for (const k of Object.keys(DEFAULT_LEVEL_NAMES) as Kind[]) {
+    const v = (saved.levelNames as Partial<Record<Kind, string>> | undefined)?.[k];
+    if (typeof v === 'string') s.levelNames[k] = v;
+  }
   s.pinOrder = Array.isArray(s.pinOrder) ? s.pinOrder.filter((x) => typeof x === 'string') : [];
   s.menu = (Array.isArray(s.menu) ? s.menu : DEFAULTS.menu).filter((v) => MENU_VIEWS.includes(v));
   // A view added in a newer version appears once, right after its neighbour in the default order.
@@ -108,6 +118,7 @@ function load(): Settings {
   }
   s.menuSeen = [...MENU_VIEWS];
   if (!s.menu.length) s.menu = [...DEFAULTS.menu];
+  if (!MENU_VIEWS.includes(s.startView as MenuView) && s.startView !== 'last') s.startView = 'last';
   s.tabs = (Array.isArray(s.tabs) ? s.tabs : DEFAULTS.tabs).filter((v) => s.menu.includes(v)).slice(0, 4);
   return s;
 }

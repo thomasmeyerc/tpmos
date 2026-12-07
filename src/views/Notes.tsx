@@ -19,7 +19,7 @@ import {
 import { parentOf } from '../lib/tree';
 import { KIND_LABEL, type BlockType, type Note, type NoteBlock } from '../lib/types';
 import { openItem, openNote, setNoteSort, store, useData, useUi } from '../state';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 const EMOJI = [
   '🙂', '😀', '😅', '😍', '🤔', '😴', '😬', '😢',
@@ -373,7 +373,7 @@ function NoteEditor({ note }: { note: Note }) {
                   onClick={() => openItem(linked.id)}
                 >
                   <KindIcon kind={linked.kind} size={14} />
-                  {KIND_LABEL[linked.kind]} in {parent ? parent.title : 'Inbox'}
+                  {KIND_LABEL[linked.kind]} in {parent ? parent.title : 'To do'}
                 </button>
               ) : (
                 b.text.trim() && (
@@ -417,7 +417,6 @@ function NoteEditor({ note }: { note: Note }) {
               </button>
             ))}
           </div>
-          <p className="hint emoji-hint">All emoji: Control-Command-Space on the Mac, the emoji key on iPhone.</p>
         </Popover>
       )}
 
@@ -524,13 +523,9 @@ export function Notes() {
               {shown.length === 0 && <p className="hint pad">No note contains “{query}”.</p>}
             </div>
           </div>
-          {open ? (
+          {open && (
             <div className="sheet notes-editor">
               <NoteEditor key={open.id} note={open} />
-            </div>
-          ) : (
-            <div className="notes-pick">
-              <p className="hint">Choose a note, or start a new one.</p>
             </div>
           )}
         </div>

@@ -8,7 +8,7 @@ import { RATING_LABEL, STATUS_LABEL, type Status } from '../lib/types';
 import { ongoingItems } from '../lib/tree';
 import { RatingBadge, RatingHistory } from '../components/Rating';
 import { openItem, setScope, useData, useUi } from '../state';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 const RANGES: Range[] = ['week', 'month', 'quarter', 'year'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -186,7 +186,7 @@ export function Stats() {
 
   return (
     <div className="view view-wide stats">
-      <ViewHead title="Statistics" summary="What got done, how much of it moved your goals, how your habits hold up, and when you finish things.">
+      <ViewHead title="Statistics">
         <div className="seg seg-small" role="radiogroup" aria-label="Period">
           {RANGES.map((r) => (
             <button
@@ -426,7 +426,7 @@ export function Stats() {
           note={
             rated.length
               ? `${rated.filter((i) => i.rating! >= 4).length} of ${ongoing.length} going well or better. The columns show the last check-ins, oldest on the left.`
-              : 'None of them is rated yet. Rate them in Habits, the weekly review or their details.'
+              : 'None of them is rated yet. Rate them in Habits or their details.'
           }
           columns={['Item', 'Current rating']}
           table={ongoing.map((i) => [i.title, i.rating ? `${i.rating} of 5, ${RATING_LABEL[i.rating].toLowerCase()}` : 'Not rated'])}

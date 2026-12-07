@@ -79,14 +79,6 @@ export function formatHour(h: number): string {
   return `${hh % 12 || 12} ${hh < 12 ? 'am' : 'pm'}`;
 }
 
-export function isoWeek(day: Day): number {
-  const d = fromDay(day);
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dow = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - dow);
-  const yearStart = Date.UTC(t.getUTCFullYear(), 0, 1);
-  return Math.ceil(((t.getTime() - yearStart) / 86400000 + 1) / 7);
-}
 
 /** The local day an ISO timestamp falls on. */
 export function dayOf(iso: string): Day {
@@ -110,11 +102,6 @@ export function nextOccurrence(base: Day, repeat: Repeat, after: Day): Day {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS_LONG = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
 
 /** "3 Dec", with the year only when it differs from the current one. */
 export function shortDate(day: Day, ref: Day = today()): string {
@@ -133,10 +120,6 @@ export function relativeDate(day: Day, ref: Day = today()): string {
   return shortDate(day, ref);
 }
 
-export function longDate(day: Day): { weekday: string; rest: string } {
-  const d = fromDay(day);
-  return { weekday: WEEKDAYS_LONG[d.getDay()], rest: `${d.getDate()} ${MONTHS_LONG[d.getMonth()]}` };
-}
 
 export function monthLabel(d: Date): string {
   return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;

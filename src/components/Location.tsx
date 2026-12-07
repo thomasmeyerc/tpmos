@@ -146,12 +146,11 @@ export function JumpDialog({ onClose }: { onClose: () => void }) {
     else {
       setScope(item.id);
       // Screens that do not follow the focus switch to the pyramid, so the jump is visible.
-      if (view === 'notes' || view === 'inbox' || view === 'settings' || view === 'about') go('pyramid');
+      if (view === 'notes' || view === 'settings' || view === 'about') go('pyramid');
     }
     onClose();
   };
 
-  useEffect(() => setActive(0), [query]);
   useEffect(() => {
     list.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
@@ -164,12 +163,15 @@ export function JumpDialog({ onClose }: { onClose: () => void }) {
           <input
             ref={input}
             value={query}
-            placeholder="Jump to a goal, area, objective, initiative or task"
+            placeholder="Jump to an objective, initiative or task"
             aria-label="Search the pyramid"
             role="combobox"
             aria-expanded="true"
             aria-controls="jump-results"
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') onClose();
               else if (e.key === 'ArrowDown') {

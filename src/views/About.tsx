@@ -1,23 +1,19 @@
 import { Icon, KindIcon } from '../components/bits';
 import { KINDS, KIND_LABEL, RATINGS, RATING_LABEL, type Kind } from '../lib/types';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 const LEVELS: Record<Kind, { what: string; example: string }> = {
   goal: {
-    what: 'The outcome you want. The top goal is the reason for everything below it. A goal can also sit inside an area when that part of life has an aim of its own.',
-    example: 'Happy life, and below Wealth: Current job',
-  },
-  area: {
-    what: 'A lasting part of life that never finishes. Areas keep the pyramid balanced: you can see at a glance which one gets all the attention and which gets none.',
-    example: 'Health, Wealth, Happiness',
+    what: 'The one outcome you want from life. There is only one goal, at the top, and it is the reason for everything below it.',
+    example: 'Happy life',
   },
   objective: {
-    what: 'A result that shows the goal is being reached. It should be clear when it is achieved, and it usually has an end date.',
-    example: 'Cut the time spent on monthly reporting in half',
+    what: 'A result that shows the goal is being reached. A big objective can hold smaller ones, so it can be split until each part is clear enough to act on.',
+    example: 'Success in current job, and inside it: Get a hub up and running',
   },
   initiative: {
-    what: 'A project that moves an objective forward. It has a start and an end, and it is made of tasks.',
-    example: 'Automate the monthly KPI report',
+    what: 'A project that moves an objective forward. It has a start and an end, and it is made of tasks. A large initiative can hold smaller ones.',
+    example: 'Find alternatives to ARCO',
   },
   task: {
     what: 'One action you can finish in a sitting. Tasks are the only things you tick off. In the pyramid, a task is always there to move something above it forward.',
@@ -34,17 +30,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'habit',
     title: 'Every day: Habits',
-    text: 'Tick off today\'s habits, keep your streaks going and rate your standards. Each habit shows its streak, how often you kept it the last 30 days, and the last two weeks as dots. Habits that are not due yet wait under Coming up.',
-  },
-  {
-    icon: 'inbox',
-    title: 'Whenever something comes up: Inbox',
-    text: 'Capture it in a few words and carry on. Later, decide what it is: "File" gives it a place in the pyramid, or open it and make it a chore or a habit. Chores and habits never sit in the Inbox, so it only holds what is still undecided.',
-  },
-  {
-    icon: 'review',
-    title: 'Every week: Review',
-    text: 'See what was finished, what slipped, what is blocked and what went quiet. Move slipped tasks, plan next week, and write two lines of reflection. They are kept in the log.',
+    text: 'Tick off today\'s habits with the round check and keep your streaks going. The ring at the top fills as you go, and the row below it shows the last seven days. Each habit has its own seven days: tap an earlier day to record one you forgot. History shows the last months as a calendar, darker the more you kept. Habits that are not due yet wait under Coming up, and standards are rated instead of ticked.',
   },
   {
     icon: 'stats',
@@ -59,7 +45,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'pyramid',
     title: 'When plans change: Pyramid and Timeline',
-    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Outline to Map to see the whole pyramid as one picture. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
+    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Outline to Stacked to see the whole pyramid as one triangle: the goal at the tip, each level a band split into its items and filled as work gets done, and tasks along the base in the colour of how they stand. Double-click a block to zoom into it. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
   },
   {
     icon: 'pin',
@@ -94,15 +80,13 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
   {
     icon: 'habit',
     title: 'Habits',
-    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. A standard, like “No phone at dinner”, never finishes and is rated instead. Habits can sit in the pyramid (Running under Health) or on their own, and they live in Habits, not in To do.',
+    what: 'Things that run in the background. A habit repeats daily, on weekdays, weekly or monthly and is ticked off to build a streak. A standard, like “No phone at dinner”, never finishes and is rated instead. Habits can sit in the pyramid (a long run under Run a half marathon) or on their own, and they live in Habits, not in To do.',
     example: 'Stretch every morning, long run every week',
   },
 ];
 
-/** One branch from top to bottom, as it looks in the Pyramid. The top is your one life goal, by name. */
+/** One branch from top to bottom: the levels as the app names them. */
 const LADDER: { kind: Kind; label?: string }[] = [
-  { kind: 'goal', label: 'Happy life' },
-  { kind: 'area' },
   { kind: 'goal' },
   { kind: 'objective' },
   { kind: 'initiative' },
@@ -120,7 +104,7 @@ function PyramidFigure() {
         </div>
         <ol className="pyrfig-bars">
           {LADDER.map((r, i) => (
-            <li key={i} style={{ width: `${34 + i * 13}%` }}>
+            <li key={i} style={{ width: `${46 + i * 18}%` }}>
               <KindIcon kind={r.kind} size={17} />
               {r.label ?? KIND_LABEL[r.kind]}
             </li>
@@ -133,8 +117,8 @@ function PyramidFigure() {
       </div>
       <figcaption>
         Read down to plan: each level says <em>how</em> the one above it gets done. Read up to check: each level says{' '}
-        <em>why</em> the one below it matters. At the top sits Happy life, the one goal everything
-        serves. Each area below it can hold goals of its own. Finished tasks fill the progress bars all the way to the top.
+        <em>why</em> the one below it matters. At the top sits the one goal everything serves, like
+        Happy life. Finished tasks fill the progress bars all the way to the top.
       </figcaption>
     </figure>
   );
@@ -154,7 +138,7 @@ export function About() {
       <PyramidFigure />
 
       <section className="section">
-        <h2 className="about-h">The five levels</h2>
+        <h2 className="about-h">The four levels</h2>
         <dl className="levels">
           {KINDS.map((k) => (
             <div key={k} className="level">
@@ -171,8 +155,9 @@ export function About() {
         </dl>
         <p>
           Under each item you can add anything of a lower level, so a branch can be as deep or as shallow as it
-          needs: a task can sit straight under a goal. Areas are the one exception, because a part of life can have
-          goals of its own, like Current job under Wealth. To change the level of an item, tap its icon.
+          needs: a task can sit straight under an objective. An objective can also hold smaller objectives, and an
+          initiative smaller initiatives. To change the level of an item, tap its icon. The Pyramid outline starts
+          below the goal; Stacked shows the goal at the tip.
         </p>
       </section>
 
@@ -242,7 +227,7 @@ export function About() {
         <p>
           For things that never finish, like “Don’t snack on weekdays”. Make an item ongoing in its details: it then
           has no end and no status. You rate how it is going instead. An ongoing task is a standard and is listed in
-          Habits; an ongoing objective or area stays in the pyramid.
+          Habits; an ongoing objective or initiative stays in the pyramid.
         </p>
         <div className="ratescale" aria-hidden="true">
           {RATINGS.map((r) => (
@@ -254,7 +239,7 @@ export function About() {
         </div>
         <p>
           They carry the loop mark and the colour of their rating everywhere. A rating fades after a week (you can
-          change this in Settings) as a nudge to check in; Habits and the weekly review let you rate them in one tap.
+          change this in Settings) as a nudge to check in; Habits lets you rate them in one tap.
         </p>
       </section>
     </div>

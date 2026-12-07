@@ -36,7 +36,7 @@ export function useSync() {
   return useSyncExternalStore(subscribeSync, getSyncState);
 }
 
-export type View = 'pyramid' | 'today' | 'habits' | 'timeline' | 'review' | 'stats' | 'inbox' | 'notes' | 'about' | 'settings';
+export type View = 'pyramid' | 'today' | 'habits' | 'timeline' | 'stats' | 'notes' | 'about' | 'settings';
 
 export interface Ui {
   view: View;
@@ -47,7 +47,7 @@ export interface Ui {
   /** Branches the user opened or closed by hand; anything else follows the default. */
   expanded: Record<string, boolean>;
   /** How the Pyramid view draws the pyramid. */
-  pyramidMode: 'outline' | 'graph';
+  pyramidMode: 'outline' | 'stack';
   /** The note open in Notes. */
   noteId: string | null;
   /** The filter and sort on each screen that has one. */
@@ -81,6 +81,10 @@ function load(): Ui {
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // Review and Inbox were removed; a saved view of either opens the pyramid.
+    if (saved.view === 'review' || saved.view === 'inbox') saved.view = 'pyramid';
+    // The Map was replaced by the stacked pyramid.
+    if (saved.pyramidMode === 'graph') saved.pyramidMode = 'stack';
     return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}) };
   } catch {
     return base;

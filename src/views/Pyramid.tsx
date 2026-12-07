@@ -4,15 +4,15 @@ import { AddMenu, KindMenu } from '../components/Menus';
 import { NewItemDialog } from '../components/NewItemDialog';
 import { RatingBadge } from '../components/Rating';
 import { dateRange } from '../lib/dates';
-import { isOpen, pathOf, progress, visibleRows } from '../lib/tree';
+import { isOpen, pathOf, progress, roots, topSkipped, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
-import { Graph } from './Graph';
+import { Stack } from './Stack';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
 import { today } from '../lib/dates';
 import { useTreeDrag } from './treeDrag';
-import { ViewHead } from './ViewHead';
+import { ViewHead } from '../components/ViewHead';
 
 /** How far each level of nesting is pushed in (px). */
 const INDENT = 16;
@@ -20,7 +20,7 @@ const INDENT = 16;
 export function Pyramid() {
   const { ix } = useData();
   const { scopeId, expanded, selectedId, pyramidMode } = useUi();
-  const graph = pyramidMode === 'graph';
+  const stacked = pyramidMode === 'stack';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
   const [menu, setMenu] = useState<{ type: 'add' | 'kind'; item: Item; depth: number; anchor: HTMLElement } | null>(null);
@@ -30,6 +30,8 @@ export function Pyramid() {
   const settings = useSettings();
   /** Branches open as deep as set in Settings, until the user opens or closes them. */
   const isExpanded = (id: string, depth: number) => expanded[id] ?? depth < settings.openDepth;
+  // The one top goal is left out of the outline (it is the tip of the stacked view), so rows start one level down.
+  const lift = topSkipped(ix, scopeId) ? 1 : 0;
   const f = useFilter('pyramid');
   const filtering = isFiltering(f);
   const now = today();
@@ -39,17 +41,13 @@ export function Pyramid() {
   const order = useMemo(() => comparator(ix, f.sort, f.desc), [ix, f.sort, f.desc]);
   // Moving by drag only makes sense in the pyramid's own order, with everything visible.
   const canDrag = !filtering && f.sort === 'manual';
+  const keep = (i: Item) =>
+    (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i) || i.id === scopeId);
+  // The top goal the outline leaves out, when it is shown at all (it is still the tip of the stacked view).
+  const skippedTop = lift ? (scopeId ? ix.byId.get(scopeId) : roots(ix)[0]) : undefined;
+  const topShown = !!skippedTop && keep(skippedTop);
   const rows = useMemo(
-    () =>
-      visibleRows(
-        ix,
-        scopeId,
-        tf ? () => true : isExpanded,
-        (i) =>
-          (!tf || tf.keep.has(i.id)) &&
-          (showClosed || f.states.length > 0 || isOpen(i) || i.id === scopeId),
-        order,
-      ),
+    () => visibleRows(ix, scopeId, tf ? () => true : isExpanded, keep, order, true),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ix, scopeId, expanded, showClosed, settings.openDepth, tf, order],
   );
@@ -61,7 +59,7 @@ export function Pyramid() {
   while (addAfter >= 0 && addAfter + 1 < rows.length && rows[addAfter + 1].depth > rows[addParent].depth) addAfter++;
 
   const startAdding = (item: Item, depth: number, kind: Kind) => {
-    if (!isExpanded(item.id, depth)) setExpanded(item.id, true);
+    if (!isExpanded(item.id, depth + lift)) setExpanded(item.id, true);
     setAdding({ id: item.id, kind });
   };
 
@@ -85,7 +83,7 @@ export function Pyramid() {
 
   return (
     <div className="view view-wide">
-      <ViewHead title={scope ? scope.title : 'Pyramid'} summary={scope ? undefined : 'From the top goal down to single tasks.'}>
+      <ViewHead title={scope ? scope.title : 'Pyramid'}>
         <label className="toggle">
           <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
           Show finished
@@ -93,8 +91,8 @@ export function Pyramid() {
         <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
           <Icon name="plus" size={16} /> New item
         </button>
-        <div className="seg seg-small" role="radiogroup" aria-label="Show the pyramid as">
-          {(['outline', 'graph'] as const).map((m) => (
+        <div className="seg seg-small seg-nowrap" role="radiogroup" aria-label="Show the pyramid as">
+          {(['outline', 'stack'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -103,7 +101,7 @@ export function Pyramid() {
               className={`seg-btn${pyramidMode === m ? ' is-on' : ''}`}
               onClick={() => setPyramidMode(m)}
             >
-              {m === 'outline' ? 'Outline' : 'Map'}
+              {m === 'outline' ? 'Outline' : 'Stacked'}
             </button>
           ))}
         </div>
@@ -116,13 +114,17 @@ export function Pyramid() {
         sorts={['manual', 'title', 'end', 'start', 'status', 'kind', 'progress', 'rating', 'created', 'updated']}
       />
 
-      {graph && rows.length > 0 ? (
-        <Graph showFinished={showClosed} highlight={tf} />
+      {stacked && (rows.length > 0 || topShown) ? (
+        <Stack showFinished={showClosed} highlight={tf} />
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">
           <button type="button" className="link" onClick={() => clearFilter('pyramid')}>
             Clear the filter
           </button>
+        </Empty>
+      ) : rows.length === 0 && topShown ? (
+        <Empty title={`Nothing under ${skippedTop!.title || 'your top goal'} yet`}>
+          Use “New item” to add an objective, like Health or Success in current job, and build downwards from it.
         </Empty>
       ) : rows.length === 0 ? (
         <Empty title="The pyramid is empty">Use “New item” to add a top goal and build downwards from it.</Empty>
@@ -133,7 +135,7 @@ export function Pyramid() {
         )}
         <div className="sheet tree" role="tree" data-scroll-x>
           {rows.flatMap(({ item, depth, hasChildren }, i) => {
-            const open = tf ? true : isExpanded(item.id, depth);
+            const open = tf ? true : isExpanded(item.id, depth + lift);
             const isTask = item.kind === 'task';
             const dates = dateRange(item.start, item.end);
             const row = (
