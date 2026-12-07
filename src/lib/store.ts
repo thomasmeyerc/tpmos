@@ -207,6 +207,50 @@ export class Store {
     this.commit({ items: doomed.map((d) => this.touch(d, { deleted: true })) });
   }
 
+  /**
+   * What was deleted, one entry per delete: the item that was deleted and how many items below
+   * it went with it. Deleted items are only marked, never wiped, so all of it can come back.
+   */
+  deletedGroups(): { item: Item; count: number }[] {
+    const out: { item: Item; count: number }[] = [];
+    for (const it of this.items.values()) {
+      if (!it.deleted) continue;
+      const parent = it.parentId ? this.items.get(it.parentId) : undefined;
+      // A child deleted together with its parent belongs to the parent's entry.
+      if (parent?.deleted && sameDelete(parent, it)) continue;
+      out.push({ item: it, count: this.deletedWith(it).length - 1 });
+    }
+    return out.sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt));
+  }
+
+  /** The item and everything below it that was deleted in the same go. */
+  private deletedWith(root: Item): Item[] {
+    const kids = new Map<string, Item[]>();
+    for (const it of this.items.values()) {
+      if (!it.deleted || !it.parentId) continue;
+      const list = kids.get(it.parentId);
+      if (list) list.push(it);
+      else kids.set(it.parentId, [it]);
+    }
+    const out: Item[] = [];
+    const walk = (it: Item, guard: number) => {
+      out.push(it);
+      if (guard > 64) return;
+      for (const k of kids.get(it.id) ?? []) if (sameDelete(root, k)) walk(k, guard + 1);
+    };
+    walk(root, 0);
+    return out;
+  }
+
+  /** Brings back a deleted item and everything that was deleted with it. Returns how many came back. */
+  restoreItem(id: string): number {
+    const root = this.items.get(id);
+    if (!root?.deleted) return 0;
+    const back = this.deletedWith(root);
+    this.commit({ items: back.map((d) => this.touch(d, { deleted: false })) });
+    return back.length;
+  }
+
   /** Files an item under a new parent (null = top level). Refuses to create a loop. */
   moveItem(id: string, parentId: string | null): boolean {
     const cur = this.ix.byId.get(id);
@@ -550,4 +594,9 @@ export function logsFor(logs: Map<string, LogEntry>, itemId: string): LogEntry[]
   const out: LogEntry[] = [];
   for (const l of logs.values()) if (!l.deleted && l.itemId === itemId) out.push(l);
   return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** Items deleted in one go get their marks within moments of each other. */
+function sameDelete(a: Item, b: Item): boolean {
+  return Math.abs(Date.parse(a.updatedAt) - Date.parse(b.updatedAt)) < 5000;
 }

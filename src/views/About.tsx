@@ -99,8 +99,15 @@ const KINDS3: { icon: string; title: string; what: string; example: string }[] =
   },
 ];
 
-/** One branch from top to bottom, as it looks in the Pyramid: a goal appears again inside an area. */
-const LADDER: Kind[] = ['goal', 'area', 'goal', 'objective', 'initiative', 'task'];
+/** One branch from top to bottom, as it looks in the Pyramid. The top is your one life goal, by name. */
+const LADDER: { kind: Kind; label?: string }[] = [
+  { kind: 'goal', label: 'Happy life' },
+  { kind: 'area' },
+  { kind: 'goal' },
+  { kind: 'objective' },
+  { kind: 'initiative' },
+  { kind: 'task' },
+];
 
 /** The pyramid drawn with the same stacked bars as the app's mark, widening towards the base. */
 function PyramidFigure() {
@@ -112,10 +119,10 @@ function PyramidFigure() {
           <span className="pyrfig-line pyrfig-down" />
         </div>
         <ol className="pyrfig-bars">
-          {LADDER.map((k, i) => (
+          {LADDER.map((r, i) => (
             <li key={i} style={{ width: `${34 + i * 13}%` }}>
-              <KindIcon kind={k} size={17} />
-              {KIND_LABEL[k]}
+              <KindIcon kind={r.kind} size={17} />
+              {r.label ?? KIND_LABEL[r.kind]}
             </li>
           ))}
         </ol>
@@ -126,8 +133,8 @@ function PyramidFigure() {
       </div>
       <figcaption>
         Read down to plan: each level says <em>how</em> the one above it gets done. Read up to check: each level says{' '}
-        <em>why</em> the one below it matters. An area can hold goals of its own, so Goal shows up twice. Finished
-        tasks fill the progress bars all the way to the top.
+        <em>why</em> the one below it matters. At the top sits Happy life, the one goal everything
+        serves. Each area below it can hold goals of its own. Finished tasks fill the progress bars all the way to the top.
       </figcaption>
     </figure>
   );

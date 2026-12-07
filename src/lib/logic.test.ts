@@ -774,3 +774,46 @@ describe('chores and ongoing', () => {
     expect(habitItems(store.ix, null).map((h) => h.id)).toContain(c.id);
   });
 });
+
+describe('recently deleted', () => {
+  it('brings back a whole deleted pyramid, and only what went with it', () => {
+    const { store, tick } = device();
+    const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
+    const area = store.createItem({ title: 'Health', parentId: top.id, kind: 'area' });
+    const task = store.createItem({ title: 'Run', parentId: area.id, kind: 'task' });
+    const old = store.createItem({ title: 'Old task', parentId: area.id, kind: 'task' });
+    tick();
+    store.deleteItem(old.id); // deleted on its own, earlier
+    tick(60_000);
+    store.deleteItem(top.id); // the accident
+    expect(store.ix.byId.size).toBe(0);
+
+    const groups = store.deletedGroups();
+    expect(groups.map((g) => [g.item.title, g.count])).toEqual([
+      ['Happy life', 2],
+      ['Old task', 0],
+    ]);
+
+    tick();
+    expect(store.restoreItem(top.id)).toBe(3);
+    expect([...store.ix.byId.values()].map((i) => i.title).sort()).toEqual(['Happy life', 'Health', 'Run']);
+    expect(pathOf(store.ix, task.id).map((i) => i.title)).toEqual(['Happy life', 'Health', 'Run']);
+    expect(store.deletedGroups().map((g) => g.item.title)).toEqual(['Old task']);
+  });
+
+  it('a restore wins over the delete on other devices', async () => {
+    const server = fakeServer();
+    const a = device();
+    const top = a.store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
+    await syncOnce(a.store, server.remote);
+    a.tick();
+    a.store.deleteItem(top.id);
+    await syncOnce(a.store, server.remote);
+    a.tick();
+    a.store.restoreItem(top.id);
+    await syncOnce(a.store, server.remote);
+    const b = device(Date.parse('2026-12-02T10:00:00Z'));
+    await syncOnce(b.store, server.remote);
+    expect(b.store.ix.byId.get(top.id)?.title).toBe('Happy life');
+  });
+});

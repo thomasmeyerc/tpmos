@@ -272,7 +272,8 @@ test.describe('How it works', () => {
     );
     await goTo(page, 'How it works');
     const bars = page.locator('.pyrfig-bars li');
-    await expect(bars).toHaveText(['Goal', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
+    // The top is the one life goal by name, so the word Goal appears only once.
+    await expect(bars).toHaveText(['Happy life', 'Area', 'Goal', 'Objective', 'Initiative', 'Task']);
     for (const bar of await bars.all()) {
       const kind = bar.locator('.kind');
       const name = (await kind.getAttribute('aria-label'))!;
@@ -283,6 +284,27 @@ test.describe('How it works', () => {
     expect(new Set(bgs).size).toBe(1);
     // Names of things that are no longer in the app.
     await expect(page.locator('.view')).not.toContainText('Graph');
+  });
+});
+
+test.describe('Recently deleted', () => {
+  test('deleting the whole pyramid can be undone from Settings', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.locator('.tree .trow-title', { hasText: 'Happy life' }).first().click();
+    await page.locator('.detail').getByRole('button', { name: 'Delete' }).click();
+    await page.locator('.detail').getByRole('button', { name: /^Delete this/ }).click();
+    await expect(page.locator('.tree .trow-title', { hasText: 'Health' })).toHaveCount(0);
+
+    await goTo(page, 'Settings');
+    const row = page.locator('.deleted-list li', { hasText: 'Happy life' });
+    await expect(row).toContainText(/and \d+ items below it/);
+    await row.getByRole('button', { name: 'Restore' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Restored' })).toBeVisible();
+
+    await goTo(page, 'Pyramid');
+    await expect(page.locator('.tree .trow-title', { hasText: 'Health' }).first()).toBeVisible();
+    await expect(page.locator('.tree .trow-title', { hasText: 'Current job' }).first()).toBeVisible();
   });
 });
 
