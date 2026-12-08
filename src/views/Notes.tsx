@@ -504,7 +504,7 @@ export function Notes() {
                 </select>
               </div>
             )}
-            <div className="sheet">
+            <div className="sheet notecards">
               {shown.map((n) => (
                 <button
                   type="button"

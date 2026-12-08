@@ -2614,25 +2614,50 @@ kbd {
   font-size: calc(13px * var(--ts));
 }
 
+.notecards {
+  padding: 4px;
+}
+
 .notecard {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 100%;
-  padding: 11px 14px;
+  padding: 11px 12px;
+  border-radius: 10px;
 }
 
-.notecard + .notecard {
+/* Hairlines between notes, inset like the text; none next to the open or hovered note. */
+.notecard + .notecard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
   border-top: 1px solid var(--line);
 }
 
-.notecard:hover {
-  background: color-mix(in srgb, var(--sunken) 55%, transparent);
+.notecard:hover::before,
+.notecard:hover + .notecard::before,
+.notecard.is-selected::before,
+.notecard.is-selected + .notecard::before {
+  border-top-color: transparent;
 }
 
+.notecard:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+/* The open note: a lifted tile in the list, its text a step brighter. */
 .notecard.is-selected {
-  background: var(--sunken);
-  box-shadow: inset 3px 0 0 var(--now);
+  background: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.notecard.is-selected .notecard-top small,
+.notecard.is-selected .notecard-preview {
+  color: var(--ink-2);
 }
 
 .notecard-top {
