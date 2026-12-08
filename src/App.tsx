@@ -142,7 +142,8 @@ export function App() {
       return isDue(h, now, s.periodKept) && !s.doneToday;
     }).length;
     return { today: todo, habits };
-  }, [ix, data.logs, now]);
+    // The week start decides when a weekly habit's week is over.
+  }, [ix, data.logs, now, settings.weekStartsOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every screen starts at the top.
   useEffect(() => {

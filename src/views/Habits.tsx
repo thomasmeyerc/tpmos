@@ -11,8 +11,9 @@ import { ViewHead } from '../components/ViewHead';
 
 function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<string, LogEntry>; now: string }) {
   const { selectedId } = useUi();
-  const { showPaths } = useSettings();
-  const s = useMemo(() => habitStats(item, logs.values(), now), [item, logs, now]);
+  const { showPaths, weekStartsOn } = useSettings();
+  // The week start decides when a weekly habit's week is over.
+  const s = useMemo(() => habitStats(item, logs.values(), now), [item, logs, now, weekStartsOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const due = isDue(item, now, s.periodKept);
   const wait = daysUntil(item, now, s.periodKept);
   const tick = () => (s.doneToday ? store.undoHabitToday(item.id) : store.setStatus(item.id, 'done'));
@@ -105,7 +106,7 @@ export function Habits() {
   const all = useMemo(() => habitItems(ix, true), [ix]);
   const repeating = all.filter((h) => h.status !== 'dropped');
   const paused = all.filter((h) => h.status === 'dropped');
-  const stats = useMemo(() => new Map(repeating.map((h) => [h.id, habitStats(h, logs.values(), now)])), [repeating, logs, now]);
+  const stats = useMemo(() => new Map(repeating.map((h) => [h.id, habitStats(h, logs.values(), now)])), [repeating, logs, now, weekStartsOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const todayList = repeating.filter((h) => isDue(h, now, stats.get(h.id)!.periodKept) || stats.get(h.id)!.doneToday);
   const later = repeating
