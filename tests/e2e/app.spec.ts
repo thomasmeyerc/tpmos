@@ -66,7 +66,7 @@ test.describe('To do', () => {
   test('the tasks the badge counts are on top, in the badge colour', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'To do');
-    const badge = page.locator('.navcount-now, .tab-count').filter({ visible: true }).first();
+    const badge = page.locator('.navcount, .tab-count').filter({ visible: true }).first();
     const n = Number(await badge.textContent());
     expect(n).toBeGreaterThan(0);
     const rows = await page.locator('.view > .sheet .row').evaluateAll((els) =>
@@ -527,10 +527,12 @@ test.describe('reminders', () => {
     await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible();
     const toggle = page.getByRole('switch', { name: 'Reminders on this device' });
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    // The test build has no sync, so the switch explains instead of asking for permission.
+    // Signed out (or in a build without sync), the switch explains what is missing instead of
+    // asking for permission. The publish script builds with sync, the CI build without.
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText('Reminders need sync, which is not set up in this copy of the app.')).toBeVisible();
+    const group = page.locator('section', { has: page.getByRole('heading', { name: 'Reminders' }) });
+    await expect(group.getByText(/^(Reminders need sync|Sign in to sync above|On iPhone, reminders work once)/)).toBeVisible();
   });
 
   test('a link from a reminder opens the view it is about', async ({ page }) => {
@@ -547,4 +549,17 @@ test('a daily habit is under Today every day, even with an old date from when it
   const today = page.locator('section', { has: page.getByRole('heading', { name: /^Today/ }) });
   await expect(today.getByText('Walk 8,000 steps a day')).toBeVisible();
   await expect(page.getByText(/Walk 8,000 steps a day/).locator('xpath=ancestor::*[contains(@class,"hcard")]').getByText(/next/)).toHaveCount(0);
+});
+
+test('the counts in the side menu are the same pill, lined up on the right', async ({ page }) => {
+  test.skip(isPhone(page), 'The side menu is for larger screens.');
+  await openWithSample(page);
+  const boxes = await page.locator('.rail .navcount').evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { right: Math.round(r.right), height: Math.round(r.height), bg: getComputedStyle(e).backgroundColor };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThan(1);
+  for (const b of boxes) expect(b).toEqual(boxes[0]);
 });

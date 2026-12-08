@@ -198,7 +198,7 @@ export function App() {
             >
               <Icon name={n.icon} />
               <span>{n.label}</span>
-              {count(n.view) > 0 && <span className={`navcount${n.view === 'today' ? ' navcount-now' : ''}`}>{count(n.view)}</span>}
+              {count(n.view) > 0 && <span className="navcount">{count(n.view)}</span>}
             </button>
           ))}
         </div>
