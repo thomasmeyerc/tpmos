@@ -100,11 +100,18 @@ describe('habit streaks', () => {
   });
 
   it('knows when a habit is due', () => {
-    const h = habit('daily', '2026-11-01', { planned: '2026-12-05' });
-    expect(dueDay(h, THU)).toBe('2026-12-05');
-    expect(isDue(h, THU)).toBe(false);
-    expect(daysUntil(h, THU)).toBe(2);
-    expect(isDue(habit('daily', '2026-11-01'), THU)).toBe(true);
+    // A daily habit is due every day, whatever date it once had as a task.
+    expect(isDue(habit('daily', '2026-11-01', { planned: '2026-12-05' }), THU)).toBe(true);
+    // A weekday habit waits over the weekend, until Monday.
+    const wd = habit('weekdays', '2026-11-01');
+    expect(isDue(wd, THU)).toBe(true);
+    expect(dueDay(wd, '2026-12-05')).toBe('2026-12-07');
+    expect(daysUntil(wd, '2026-12-05')).toBe(2);
+    // Weekly and monthly habits are due until kept, then from the next week or month.
+    expect(isDue(habit('weekly', '2026-11-01'), THU)).toBe(true);
+    expect(dueDay(habit('weekly', '2026-11-01'), THU, true)).toBe('2026-12-07');
+    expect(dueDay(habit('monthly', '2026-11-01'), THU, true)).toBe('2027-01-01');
+    expect(isDue(habit('monthly', '2026-11-01'), THU, true)).toBe(false);
     expect(isDue(habit('daily', '2026-11-01', { repeat: null }), THU)).toBe(false);
     expect(periodWord('weekly', 1)).toBe('week');
     expect(periodWord('weekly', 3)).toBe('weeks');

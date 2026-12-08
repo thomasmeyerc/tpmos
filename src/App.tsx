@@ -6,7 +6,7 @@ import { Detail } from './components/Detail';
 import { PullToRefresh } from './components/PullToRefresh';
 import { today } from './lib/dates';
 import { syncConfigured, type SyncState } from './lib/sync';
-import { isDue } from './lib/habits';
+import { habitStats, isDue } from './lib/habits';
 import { habitItems, needsAttention, todoTasks } from './lib/tree';
 import { type MenuView } from './lib/settings';
 import { go, goToSync, openItem, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
@@ -137,9 +137,13 @@ export function App() {
   const counts = useMemo(() => {
     // To do counts what is due or planned by today; Habits counts the ones still to tick today.
     const todo = todoTasks(ix).filter((t) => needsAttention(t, now)).length;
-    const habits = habitItems(ix).filter((h) => isDue(h, now)).length;
+    const habits = habitItems(ix).filter((h) => {
+      const s = habitStats(h, data.logs.values(), now);
+      return isDue(h, now, s.periodKept) && !s.doneToday;
+    }).length;
     return { today: todo, habits };
-  }, [ix, now]);
+    // The week start decides when a weekly habit's week is over.
+  }, [ix, data.logs, now, settings.weekStartsOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every screen starts at the top.
   useEffect(() => {

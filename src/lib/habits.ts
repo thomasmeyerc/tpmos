@@ -1,4 +1,4 @@
-import { addDays, dayOf, diffDays, fromDay, weekStart } from './dates';
+import { addDays, dayOf, diffDays, fromDay, startOfNextMonth, weekStart } from './dates';
 import type { Day, Item, LogEntry, Repeat } from './types';
 
 /**
@@ -144,18 +144,35 @@ export function recentDays(item: Item, logs: Iterable<LogEntry>, now: Day, n = 1
   });
 }
 
-/** The day a repeating habit is next due; a habit without dates is due now. */
-export function dueDay(item: Item, now: Day): Day {
-  return item.planned ?? item.end ?? item.start ?? now;
+/**
+ * The day a habit is next expected, from its repeat rule alone (habits have no dates of their
+ * own): a daily habit every day, a weekday habit on weekdays, and a weekly or monthly habit every
+ * day of its week or month until it is kept, then from the start of the next one.
+ */
+export function dueDay(item: Item, now: Day, periodKept = false): Day {
+  switch (item.repeat) {
+    case 'weekdays': {
+      let d = now;
+      while (isWeekend(d)) d = addDays(d, 1);
+      return d;
+    }
+    case 'weekly':
+      return periodKept ? addDays(weekStart(now), 7) : now;
+    case 'monthly':
+      return periodKept ? startOfNextMonth(now) : now;
+    default:
+      return now;
+  }
 }
 
-export function isDue(item: Item, now: Day): boolean {
-  return !!item.repeat && dueDay(item, now) <= now;
+/** Whether a habit belongs to today: its chance to be kept is open today. */
+export function isDue(item: Item, now: Day, periodKept = false): boolean {
+  return !!item.repeat && dueDay(item, now, periodKept) === now;
 }
 
 /** Days until the habit is due again, for "in 3 days". */
-export function daysUntil(item: Item, now: Day): number {
-  return Math.max(0, diffDays(now, dueDay(item, now)));
+export function daysUntil(item: Item, now: Day, periodKept = false): number {
+  return Math.max(0, diffDays(now, dueDay(item, now, periodKept)));
 }
 
 export interface HabitDay {

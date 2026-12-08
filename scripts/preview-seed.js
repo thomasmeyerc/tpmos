@@ -37,7 +37,7 @@ async () => {
   // More habits, and an ongoing initiative rated over the last weeks.
   mk('h2', 'a1', 'objective', 'Lose weight', { status: 'active' });
   mk('h2o1', 'h2', 'task', "Don't snack on weekdays", { repeat: 'weekdays', planned: day(0) });
-  mk('h2o2', 'h2', 'task', 'Walk 8,000 steps a day', { repeat: 'daily', planned: day(0) });
+  mk('h2o2', 'h2', 'task', 'Walk 8,000 steps a day', { repeat: 'daily', planned: day(2) });
   mk('w3o1', 'w3', 'initiative', 'Answer customers within one working day', { ongoing: true, status: 'active', rating: 5, ratedAt: iso(-1) });
   mk('a3o1', 'a3', 'task', 'Phone a friend every week', { repeat: 'weekly', planned: day(1) });
   // A few weeks of finished work at varied days and hours, so the statistics have something to show.
