@@ -527,10 +527,12 @@ test.describe('reminders', () => {
     await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible();
     const toggle = page.getByRole('switch', { name: 'Reminders on this device' });
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    // The test build has no sync, so the switch explains instead of asking for permission.
+    // Signed out (or in a build without sync), the switch explains what is missing instead of
+    // asking for permission. The publish script builds with sync, the CI build without.
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText('Reminders need sync, which is not set up in this copy of the app.')).toBeVisible();
+    const group = page.locator('section', { has: page.getByRole('heading', { name: 'Reminders' }) });
+    await expect(group.getByText(/^(Reminders need sync|Sign in to sync above|On iPhone, reminders work once)/)).toBeVisible();
   });
 
   test('a link from a reminder opens the view it is about', async ({ page }) => {
