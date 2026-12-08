@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Crumbs, Empty, Icon } from '../components/bits';
 import { DayBubbles, HabitsGrid, Ring, StreakBadge, WeekStrip } from '../components/HabitBits';
-import { daysUntil, FREQ_LABEL, habitStats, isDue, periodWord, type HabitStats } from '../lib/habits';
+import { daysUntil, dueDay, FREQ_LABEL, habitStats, isDue, periodWord, type HabitStats } from '../lib/habits';
 import { relativeDate, today } from '../lib/dates';
 import { habitItems, type Index } from '../lib/tree';
 import type { Item, LogEntry, Repeat } from '../lib/types';
@@ -13,8 +13,8 @@ function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<st
   const { selectedId } = useUi();
   const { showPaths } = useSettings();
   const s = useMemo(() => habitStats(item, logs.values(), now), [item, logs, now]);
-  const due = isDue(item, now);
-  const wait = daysUntil(item, now);
+  const due = isDue(item, now, s.periodKept);
+  const wait = daysUntil(item, now, s.periodKept);
   const tick = () => (s.doneToday ? store.undoHabitToday(item.id) : store.setStatus(item.id, 'done'));
   return (
     <div className={`row hrow hcard${selectedId === item.id ? ' is-selected' : ''}${s.doneToday ? ' is-kept' : ''}`} onClick={() => openItem(item.id)}>
@@ -39,8 +39,7 @@ function HabitRow({ ix, item, logs, now }: { ix: Index; item: Item; logs: Map<st
         </button>
         <span className="hrow-sub">
           <span>{FREQ_LABEL[item.repeat!]}</span>
-          {!due && !s.doneToday && <span>· next {wait === 1 ? 'tomorrow' : relativeDate(item.planned ?? now, now)}</span>}
-          {due && item.planned && item.planned < now && !s.doneToday && <span className="hrow-late">· due since {relativeDate(item.planned, now)}</span>}
+          {!due && !s.doneToday && <span>· next {wait === 1 ? 'tomorrow' : relativeDate(dueDay(item, now, s.periodKept), now)}</span>}
           {s.rate !== null && <span>· {Math.round(s.rate * 100)}% last 30 days</span>}
           {showPaths && item.parentId && (
             <>
@@ -108,10 +107,10 @@ export function Habits() {
   const paused = all.filter((h) => h.status === 'dropped');
   const stats = useMemo(() => new Map(repeating.map((h) => [h.id, habitStats(h, logs.values(), now)])), [repeating, logs, now]);
 
-  const todayList = repeating.filter((h) => isDue(h, now) || stats.get(h.id)!.doneToday);
+  const todayList = repeating.filter((h) => isDue(h, now, stats.get(h.id)!.periodKept) || stats.get(h.id)!.doneToday);
   const later = repeating
     .filter((h) => !todayList.includes(h))
-    .sort((a, b) => (a.planned ?? '').localeCompare(b.planned ?? ''));
+    .sort((a, b) => dueDay(a, now, stats.get(a.id)!.periodKept).localeCompare(dueDay(b, now, stats.get(b.id)!.periodKept)));
   const doneToday = todayList.filter((h) => stats.get(h.id)!.doneToday).length;
 
   const rated = [...stats.values()].filter((s) => s.rate !== null);

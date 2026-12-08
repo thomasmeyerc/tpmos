@@ -540,3 +540,11 @@ test.describe('reminders', () => {
     await expect(page).not.toHaveURL(/view=/);
   });
 });
+
+test('a daily habit is under Today every day, even with an old date from when it was a task', async ({ page }) => {
+  await openWithSample(page);
+  await goTo(page, 'Habits');
+  const today = page.locator('section', { has: page.getByRole('heading', { name: /^Today/ }) });
+  await expect(today.getByText('Walk 8,000 steps a day')).toBeVisible();
+  await expect(page.getByText(/Walk 8,000 steps a day/).locator('xpath=ancestor::*[contains(@class,"hcard")]').getByText(/next/)).toHaveCount(0);
+});

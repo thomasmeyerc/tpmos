@@ -4192,10 +4192,6 @@ kbd {
   max-width: 100%;
 }
 
-.hrow-late {
-  color: var(--alert);
-}
-
 .hdots {
   display: inline-flex;
   gap: 3px;
