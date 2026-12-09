@@ -607,3 +607,25 @@ test.describe('copying a note', () => {
     expect(copied.split('\n').length).toBeGreaterThan(3);
   });
 });
+
+test.describe('date format', () => {
+  test('date fields write dates as dd/mm/yyyy, or in the format chosen in Settings', async ({ page }) => {
+    await openWithSample(page);
+    const open = async () => {
+      await page.getByRole('button', { name: /^Search/ }).filter({ visible: true }).first().click();
+      await page.keyboard.type('Book physio');
+      await page.getByRole('option', { name: /Book physio/ }).first().click();
+    };
+    await open();
+    const planned = page.locator('.detail .dateinput', { has: page.getByLabel('Planned day') });
+    await page.getByLabel('Planned day').fill('2027-03-05');
+    await expect(planned).toHaveText('05/03/2027');
+    await expect(planned).toHaveClass(/is-on/);
+
+    await page.locator('.detail').getByRole('button', { name: 'Close details' }).first().click();
+    await goTo(page, 'Settings');
+    await page.getByLabel('Date format').selectOption('yyyy-mm-dd');
+    await open();
+    await expect(planned).toHaveText('2027-03-05');
+  });
+});

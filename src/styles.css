@@ -852,7 +852,7 @@ h2 {
 
 .field,
 .notes,
-.datefield input,
+.datefield .dateinput,
 .datefield select {
   width: 100%;
   padding: 8px 10px;
@@ -863,7 +863,7 @@ h2 {
 
 .field:focus,
 .notes:focus,
-.datefield input:focus,
+.datefield .dateinput:has(input:focus-visible),
 .datefield select:focus {
   outline: 2px solid var(--ink);
   outline-offset: 0;
@@ -1310,6 +1310,48 @@ input[type='date']::-webkit-date-and-time-value {
 .pill-date {
   width: auto;
   max-width: 150px;
+}
+
+/* A date written in the chosen format, with the browser's own date field invisible on top of it. */
+.dateinput {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.datefield .dateinput {
+  display: flex;
+  min-height: 2.6em;
+}
+
+.dateinput > input[type='date'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dateinput:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+
+.dateinput-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dateinput-text.is-empty {
+  color: var(--ink-3);
 }
 
 .notes {

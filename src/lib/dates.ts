@@ -57,6 +57,22 @@ export function setClock(c: '24h' | '12h') {
   clock = c;
 }
 
+export const DATE_FORMATS = ['dd/mm/yyyy', 'dd.mm.yyyy', 'dd-mm-yyyy', 'mm/dd/yyyy', 'yyyy-mm-dd'] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+let dateFormat: DateFormat = 'dd/mm/yyyy';
+
+export function setDateFormat(f: DateFormat) {
+  dateFormat = f;
+}
+
+/** A day written out in the chosen format: "09/12/2026", "12/09/2026", "2026-12-09". */
+export function formatDay(day: Day, f: DateFormat = dateFormat): string {
+  const [y, m, d] = day.split('-');
+  if (f === 'yyyy-mm-dd') return `${y}-${m}-${d}`;
+  if (f === 'mm/dd/yyyy') return `${m}/${d}/${y}`;
+  return `${d}${f[2]}${m}${f[2]}${y}`;
+}
+
 /** First day (Monday or Sunday, as set) of the week containing the day. */
 export function weekStart(day: Day): Day {
   const d = fromDay(day);

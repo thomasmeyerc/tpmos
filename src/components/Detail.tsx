@@ -35,6 +35,7 @@ import { Bar, Check, Icon, KindIcon, QuickAdd } from './bits';
 import { KindMenu } from './Menus';
 import { RatingPanel } from './Rating';
 import { MovePicker } from './MovePicker';
+import { DateInput } from './DateInput';
 
 /**
  * Text that is edited locally and saved shortly after typing stops, so a half-typed note is
@@ -91,7 +92,7 @@ function DateField({ label, value, onChange }: { label: string; value: Day | nul
   return (
     <label className="datefield">
       <span>{label}</span>
-      <input type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} />
+      <DateInput value={value} onChange={onChange} placeholder="None" />
     </label>
   );
 }
@@ -385,12 +386,12 @@ export function Detail({ item }: { item: Item }) {
                   {label}
                 </button>
               ))}
-              <input
-                type="date"
-                className="pill pill-date"
-                aria-label="Planned day"
-                value={item.planned ?? ''}
-                onChange={(e) => patch({ planned: e.target.value || null })}
+              <DateInput
+                className={`pill pill-date${item.planned && ![now, addDays(now, 1), addDays(weekStart(now), 7)].includes(item.planned) ? ' is-on' : ''}`}
+                label="Planned day"
+                placeholder="Pick a day"
+                value={item.planned}
+                onChange={(d) => patch({ planned: d })}
               />
             </div>
           </div>

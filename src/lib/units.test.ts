@@ -186,6 +186,12 @@ describe('the To do badge', () => {
 });
 
 describe('saved settings from an older version', () => {
+  it('keeps a known date format and replaces an unknown one with the European default', () => {
+    expect(readSettings({}).dateFormat).toBe('dd/mm/yyyy');
+    expect(readSettings({ dateFormat: 'yyyy-mm-dd' }).dateFormat).toBe('yyyy-mm-dd');
+    expect(readSettings({ dateFormat: 'dd mm yy' }).dateFormat).toBe('dd/mm/yyyy');
+  });
+
   it('drops removed views, settings and levels, and keeps the rest', () => {
     const s = readSettings({
       accent: 'blue',
