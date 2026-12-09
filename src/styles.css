@@ -5044,6 +5044,14 @@ body.is-dragging * {
 
 /* ---------- measures: key results, measures and KPIs ---------- */
 
+.measures-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
 .detail-progress-split {
   display: grid;
   grid-template-columns: auto 1fr;

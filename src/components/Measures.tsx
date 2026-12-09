@@ -334,7 +334,7 @@ export function MeasuresPanel({ item }: { item: Item }) {
       : 'The result this initiative should produce. They set its progress.';
   return (
     <div className="group measures">
-      <div className="ratepanel-head">
+      <div className="measures-head">
         <span className="group-label">{label.many}</span>
         <span className="hint">{list.length ? `${met} of ${total} met` : hint}</span>
       </div>
