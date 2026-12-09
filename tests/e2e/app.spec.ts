@@ -827,3 +827,39 @@ test.describe('measures', () => {
     await expectNoSidewaysScroll(page);
   });
 });
+
+test.describe('closing the item panel', () => {
+  test('a click on the empty background beside it closes it; a click on a row opens that item instead', async ({ page }) => {
+    // On a phone the panel covers the whole screen, so there is no background beside it.
+    test.skip(isPhone(page), 'no background beside the panel on a phone');
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.locator('.trow', { hasText: 'Job search' }).locator('.trow-title').click();
+    await expect(page.locator('.detail .detail-title')).toHaveValue('Job search');
+    // Another row switches the panel to that item.
+    await page.locator('.trow', { hasText: 'Career development' }).click({ position: { x: 300, y: 10 } });
+    await expect(page.locator('.detail .detail-title')).toHaveValue('Career development');
+    // Typing in the search field and opening the filter keep it open.
+    await page.getByPlaceholder('Search the pyramid').click();
+    await page.getByRole('button', { name: /^Filter/ }).filter({ visible: true }).first().click();
+    await page.locator('.main h1').click();
+    await expect(page.locator('.detail')).toBeVisible();
+    // The empty background closes it.
+    await page.locator('.main h1').click();
+    await expect(page.locator('.detail')).toHaveCount(0);
+  });
+});
+
+test.describe('measures header', () => {
+  test('the label and the hint beside it do not run together', async ({ page }) => {
+    await openWithSample(page);
+    await page.getByRole('button', { name: /^Search/ }).filter({ visible: true }).first().click();
+    await page.keyboard.type('Job search');
+    await page.getByRole('option', { name: /Job search/ }).first().click();
+    const head = page.locator('.measures-head');
+    const label = (await head.locator('.group-label').boundingBox())!;
+    const hint = (await head.locator('.hint').boundingBox())!;
+    // Either on the same line with room between them, or the hint on its own line below.
+    expect(hint.x >= label.x + label.width + 8 || hint.y >= label.y + label.height - 1).toBe(true);
+  });
+});

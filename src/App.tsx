@@ -9,6 +9,7 @@ import { syncConfigured, type SyncState } from './lib/sync';
 import { habitStats, isDue } from './lib/habits';
 import { habitItems, needsAttention, todoTasks } from './lib/tree';
 import { type MenuView } from './lib/settings';
+import { useCloseOnBackground } from './backgroundClose';
 import { go, goToSync, openItem, store, useData, useSettings, useSync, useUi, useUpdateReady, type View } from './state';
 import { About } from './views/About';
 import { Notes } from './views/Notes';
@@ -100,6 +101,9 @@ function Welcome() {
   );
 }
 
+/** Stable, so the background listener is not set up again on every render. */
+const closeItem = () => openItem(null);
+
 export function App() {
   const data = useData();
   const ui = useUi();
@@ -149,6 +153,9 @@ export function App() {
   useEffect(() => {
     document.querySelector('.main')?.scrollTo({ top: 0 });
   }, [ui.view]);
+
+  // A click on the empty background beside the item panel puts it away.
+  useCloseOnBackground('.main', !!selected, closeItem);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
