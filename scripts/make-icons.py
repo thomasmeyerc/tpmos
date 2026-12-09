@@ -1,16 +1,21 @@
-"""Draws the app icons: a pyramid of four bars with the top one lit. Run: python3 scripts/make-icons.py"""
+"""Draws the app icons: white pyramid bars on the accent blue, lit from the top like an iOS icon.
+The top bar is fully white, the ones below a touch softer. Run: python3 scripts/make-icons.py"""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-INK, PAPER, NOW = "#16202E", "#EDF0F3", "#F0A81C"
+TOP, BOTTOM = (58, 154, 255), (10, 108, 240)  # the accent blue, lighter at the top
+BAR, BAR_SOFT = (255, 255, 255), (232, 241, 255)
 OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
 
 
 def icon(size: int, scale: float) -> Image.Image:
     """`scale` is how much of the canvas the pyramid may use (smaller for maskable icons)."""
     s = size * 4  # draw large, then shrink, for smooth edges
-    img = Image.new("RGB", (s, s), INK)
+    img = Image.new("RGB", (s, s))
     d = ImageDraw.Draw(img)
+    for y in range(s):
+        t = y / (s - 1)
+        d.line([(0, y), (s, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM)))
     bars, gap = 4, 0.042 * s * scale
     h = 0.102 * s * scale
     total = bars * h + (bars - 1) * gap
@@ -19,7 +24,7 @@ def icon(size: int, scale: float) -> Image.Image:
         w = (0.19 + i * 0.157) * s * scale
         x = (s - w) / 2
         y = top + i * (h + gap)
-        d.rounded_rectangle([x, y, x + w, y + h], radius=h * 0.3, fill=NOW if i == 0 else PAPER)
+        d.rounded_rectangle([x, y, x + w, y + h], radius=h * 0.3, fill=BAR if i == 0 else BAR_SOFT)
     return img.resize((size, size), Image.LANCZOS)
 
 

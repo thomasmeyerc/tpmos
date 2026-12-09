@@ -235,8 +235,8 @@ const VIEW_ICON: Record<MenuView, string> = {
 };
 
 const ACCENTS: { id: Accent; name: string }[] = [
-  { id: 'amber', name: 'Amber' },
   { id: 'blue', name: 'Blue' },
+  { id: 'amber', name: 'Amber' },
   { id: 'violet', name: 'Violet' },
   { id: 'graphite', name: 'Graphite' },
 ];
@@ -552,9 +552,6 @@ export function Settings() {
               { value: 'compact', label: 'Compact' },
             ]}
           />
-        </Row>
-        <Row label="Expressive headings">
-          <Switch label="Expressive headings" on={s.expressiveHeadings} onChange={(expressiveHeadings) => set({ expressiveHeadings })} />
         </Row>
         <Row label="Reduce motion">
           <Switch label="Reduce motion" on={s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />

@@ -63,21 +63,28 @@ test.describe('To do', () => {
     await expect(page.locator('.row', { hasText: 'Replace the hallway bulb' })).toBeVisible();
   });
 
-  test('the tasks the badge counts are on top, in the badge colour', async ({ page }) => {
+  test('the tasks the badge counts are on top, with their circle in the accent colour', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'To do');
     const badge = page.locator('.navcount, .tab-count').filter({ visible: true }).first();
     const n = Number(await badge.textContent());
     expect(n).toBeGreaterThan(0);
+    const accent = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--now)';
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
     const rows = await page.locator('.view > .sheet .row').evaluateAll((els) =>
-      els.map((el) => ({ now: el.classList.contains('is-now'), bg: getComputedStyle(el).backgroundColor, bar: getComputedStyle(el).boxShadow })),
+      els.map((el) => ({ now: el.classList.contains('is-now'), ring: getComputedStyle(el.querySelector('.check')!).borderTopColor })),
     );
     // Exactly the counted tasks are marked, and they come first.
     expect(rows.map((r) => r.now)).toEqual(rows.map((_, i) => i < n));
-    // The mark uses the badge's colour: its tint as the row background, or its solid colour as the bar.
-    const badgeBg = await badge.evaluate((el) => getComputedStyle(el).backgroundColor);
-    for (const r of rows.slice(0, n)) expect(r.bg === badgeBg || r.bar.includes(badgeBg)).toBe(true);
-    expect(rows[n].bg).not.toBe(rows[0].bg);
+    // The mark is the accent colour on the circle; the rest keep a grey one.
+    for (const r of rows.slice(0, n)) expect(r.ring).toBe(accent);
+    expect(rows[n].ring).not.toBe(accent);
   });
 
   test('a task shows only the level right above it, not the whole path', async ({ page }) => {
@@ -551,13 +558,13 @@ test('a daily habit is under Today every day, even with an old date from when it
   await expect(page.getByText(/Walk 8,000 steps a day/).locator('xpath=ancestor::*[contains(@class,"hcard")]').getByText(/next/)).toHaveCount(0);
 });
 
-test('the counts in the side menu are the same pill, lined up on the right', async ({ page }) => {
+test('the counts in the side menu look the same and line up on the right', async ({ page }) => {
   test.skip(isPhone(page), 'The side menu is for larger screens.');
   await openWithSample(page);
   const boxes = await page.locator('.rail .navcount').evaluateAll((els) =>
     els.map((e) => {
       const r = e.getBoundingClientRect();
-      return { right: Math.round(r.right), height: Math.round(r.height), bg: getComputedStyle(e).backgroundColor };
+      return { right: Math.round(r.right), height: Math.round(r.height), color: getComputedStyle(e).color };
     }),
   );
   expect(boxes.length).toBeGreaterThan(1);
@@ -627,5 +634,55 @@ test.describe('date format', () => {
     await page.getByLabel('Date format').selectOption('yyyy-mm-dd');
     await open();
     await expect(planned).toHaveText('2027-03-05');
+  });
+});
+
+test.describe('Klar design', () => {
+  test('blue is the accent for a new copy and for one that kept the old amber default', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue');
+    // A copy saved before the redesign: amber was only the default then.
+    await page.evaluate(() => localStorage.setItem('lifeos.settings', JSON.stringify({ accent: 'amber', expressiveHeadings: true })));
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue');
+    await openWithSample(page);
+    await goTo(page, 'Settings');
+    await expect(page.getByRole('radio', { name: 'Blue' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText('Expressive headings')).toHaveCount(0);
+    // Amber picked on purpose is kept, across a reload too.
+    await page.getByRole('radio', { name: 'Amber' }).click();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'amber');
+  });
+
+  test('the five statuses sit on one line in the item panel', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'To do');
+    await page.locator('.row .row-title', { hasText: 'Book physio check' }).click();
+    const tops = await page
+      .locator('.detail')
+      .getByRole('radiogroup', { name: 'Status' })
+      .getByRole('radio')
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(5);
+    expect(new Set(tops).size).toBe(1);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('a note line that became an item keeps room for its text, and a long title wraps', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    if (await page.locator('.notecard', { hasText: 'Weekly sync' }).isVisible()) await page.locator('.notecard', { hasText: 'Weekly sync' }).click();
+    const line = page.locator('.nb', { has: page.locator('.nb-link') }).first();
+    const body = await page.locator('.noteed-body').boundingBox();
+    const text = await line.locator('textarea').boundingBox();
+    expect(text!.width).toBeGreaterThan(body!.width * 0.4);
+    // The whole line still fits on one row of text on its own.
+    expect(text!.height).toBeLessThan(40);
+    const title = page.locator('.noteed-title');
+    const one = (await title.boundingBox())!.height;
+    await title.fill('A very long title for the weekly sync with the customer team and everyone else');
+    expect((await title.boundingBox())!.height).toBeGreaterThan(one * 1.5);
+    await expectNoSidewaysScroll(page);
   });
 });

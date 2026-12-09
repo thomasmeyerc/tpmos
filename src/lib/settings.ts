@@ -2,7 +2,7 @@ import { DATE_FORMATS, type DateFormat } from './dates';
 import type { Kind } from './types';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
-export type Accent = 'amber' | 'blue' | 'violet' | 'graphite';
+export type Accent = 'blue' | 'amber' | 'violet' | 'graphite';
 export type TextSize = 'small' | 'default' | 'large' | 'larger';
 export type Density = 'comfortable' | 'compact';
 export type NoteFont = 'sans' | 'serif' | 'mono';
@@ -14,8 +14,6 @@ export interface Settings {
   accent: Accent;
   textSize: TextSize;
   density: Density;
-  /** Use the expressive heading typeface, or the reading face for everything. */
-  expressiveHeadings: boolean;
   reduceMotion: boolean;
   noteFont: NoteFont;
 
@@ -67,10 +65,9 @@ export const DEFAULT_LEVEL_NAMES: Record<Kind, string> = {
 
 export const DEFAULTS: Settings = {
   theme: 'system',
-  accent: 'amber',
+  accent: 'blue',
   textSize: 'default',
   density: 'comfortable',
-  expressiveHeadings: true,
   reduceMotion: false,
   noteFont: 'sans',
   menu: [...MENU_VIEWS],
@@ -111,6 +108,9 @@ function load(): Settings {
 export function readSettings(stored: unknown): Settings {
   const saved = (stored && typeof stored === 'object' ? stored : {}) as Partial<Settings>;
   const s: Settings = { ...DEFAULTS, ...saved, levelNames: { ...DEFAULT_LEVEL_NAMES } };
+  // Amber was the default before the Klar design. A copy saved back then (it still has the
+  // heading switch that design removed) moves to the new default; amber chosen since is kept.
+  if ('expressiveHeadings' in saved && saved.accent === 'amber') s.accent = 'blue';
   // Settings that no longer exist are dropped rather than carried along.
   for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete (s as unknown as Record<string, unknown>)[k];
   // Only the levels that exist; a name kept from a removed level (Area) is dropped.
