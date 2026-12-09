@@ -6,9 +6,8 @@ import { formatHour, getWeekStartsOn, today } from '../lib/dates';
 import { computeStats, measureReview, niceMax, RANGE_LABEL, type Range } from '../lib/stats';
 import { formatValue, goalText, measuresLabel, readingsOf } from '../lib/measures';
 import { MeasureSpark } from '../components/Measures';
-import { RATING_LABEL, STATUS_LABEL, type Status } from '../lib/types';
+import { STATUS_LABEL, type Status } from '../lib/types';
 import { ongoingItems } from '../lib/tree';
-import { RatingBadge, RatingHistory } from '../components/Rating';
 import { openItem, useData } from '../state';
 import { ViewHead } from '../components/ViewHead';
 
@@ -170,7 +169,6 @@ export function Stats() {
   const limits = review.filter((r) => r.measure.type === 'keep');
 
   const ongoing = useMemo(() => ongoingItems(ix), [ix]);
-  const rated = ongoing.filter((i) => i.rating);
   const delta = s.done - s.donePrev;
   const bestDay = s.byWeekday.indexOf(Math.max(...s.byWeekday));
   /** Weekdays in the order of the week as set: Monday first, or Sunday first. */
@@ -430,7 +428,7 @@ export function Stats() {
         note={
           [
             s.status.dropped ? `${s.status.dropped} dropped ${s.status.dropped === 1 ? 'item is' : 'items are'} left out.` : '',
-            ongoing.length ? `${ongoing.length} ongoing ${ongoing.length === 1 ? 'item has' : 'items have'} no status and ${ongoing.length === 1 ? 'is' : 'are'} rated instead.` : '',
+            ongoing.length ? `${ongoing.length} ongoing ${ongoing.length === 1 ? 'item has' : 'items have'} no status and ${ongoing.length === 1 ? 'is' : 'are'} not counted.` : '',
           ]
             .filter(Boolean)
             .join(' ') || undefined
@@ -465,32 +463,6 @@ export function Stats() {
           <p className="chart-empty">Nothing to count yet.</p>
         )}
       </ChartCard>
-
-      {ongoing.length > 0 && (
-        <ChartCard
-          title="How your ongoing items are going"
-          note={
-            rated.length
-              ? `${rated.filter((i) => i.rating! >= 4).length} of ${ongoing.length} going well or better. The columns show the last check-ins, oldest on the left.`
-              : 'None of them is rated yet. Rate them in Habits or their details.'
-          }
-          columns={['Item', 'Current rating']}
-          table={ongoing.map((i) => [i.title, i.rating ? `${i.rating} of 5, ${RATING_LABEL[i.rating].toLowerCase()}` : 'Not rated'])}
-        >
-          <ul className="ongoing-stats">
-            {ongoing.map((i) => (
-              <li key={i.id}>
-                <button type="button" className="rank-name" onClick={() => openItem(i.id)}>
-                  <KindIcon kind={i.kind} size={16} />
-                  <span>{i.title}</span>
-                </button>
-                <RatingHistory logs={logs.values()} item={i} />
-                <RatingBadge item={i} />
-              </li>
-            ))}
-          </ul>
-        </ChartCard>
-      )}
 
       <section className="section">
         <h2 className="section-title">Open the longest</h2>

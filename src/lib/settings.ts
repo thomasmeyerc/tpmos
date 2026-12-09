@@ -36,8 +36,6 @@ export interface Settings {
   levelNames: Record<Kind, string>;
 
   showDoneToday: boolean;
-  /** After this many days an ongoing rating asks for a new check-in. */
-  checkInDays: number;
   /** 1 = Monday, 0 = Sunday. */
   weekStartsOn: 0 | 1;
   clock: '24h' | '12h';
@@ -81,7 +79,6 @@ export const DEFAULTS: Settings = {
   showPaths: true,
   levelNames: { ...DEFAULT_LEVEL_NAMES },
   showDoneToday: true,
-  checkInDays: 7,
   weekStartsOn: 1,
   clock: '24h',
   dateFormat: 'dd/mm/yyyy',

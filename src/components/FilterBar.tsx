@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { activeCount, isFiltering, type DateKey, type ItemFilter, type SortKey, type StateKey } from '../lib/filter';
-import { KINDS, KIND_LABEL, RATINGS, RATING_LABEL, STATUS_LABEL, type Kind } from '../lib/types';
+import { activeCount, isFiltering, withDefaults, type DateKey, type ItemFilter, type SortKey, type StateKey } from '../lib/filter';
+import { KINDS, KIND_LABEL, STATUS_LABEL, type Kind } from '../lib/types';
 import { clearFilter, deleteSavedFilter, saveFilter, setFilter, useFilter, useUi } from '../state';
 import { Icon, KindIcon } from './bits';
 import { Popover } from './Menus';
 
-export type FilterGroup = 'kind' | 'state' | 'dates' | 'rating' | 'other';
+export type FilterGroup = 'kind' | 'state' | 'dates' | 'other';
 
 const STATES: StateKey[] = ['todo', 'active', 'blocked', 'done', 'dropped', 'ongoing'];
 const STATE_LABEL: Record<StateKey, string> = { ...STATUS_LABEL, ongoing: 'Ongoing' };
@@ -33,7 +33,6 @@ const SORT_LABEL: Record<SortKey, string> = {
   created: 'Date added',
   updated: 'Last changed',
   progress: 'Progress',
-  rating: 'Rating',
 };
 
 /** What "up" and "down" mean for each sort, in words. */
@@ -48,7 +47,6 @@ const DIRECTION: Record<SortKey, [string, string]> = {
   created: ['Oldest first', 'Newest first'],
   updated: ['Oldest first', 'Newest first'],
   progress: ['Least done first', 'Most done first'],
-  rating: ['Struggling first', 'Excellent first'],
 };
 
 /** Sorts where the newest or highest first is the natural start. */
@@ -107,8 +105,6 @@ export function FilterBar({
   if (f.kinds.length) active.push({ label: `Level: ${f.kinds.map((k) => KIND_LABEL[k]).join(', ')}`, clear: () => set({ kinds: [] }) });
   if (f.states.length) active.push({ label: `Status: ${f.states.map((s) => STATE_LABEL[s]).join(', ')}`, clear: () => set({ states: [] }) });
   if (f.dates !== 'any') active.push({ label: DATE_LABEL[f.dates], clear: () => set({ dates: 'any' }) });
-  if (f.ratings.length) active.push({ label: `Rating: ${f.ratings.map((r) => RATING_LABEL[r]).join(', ')}`, clear: () => set({ ratings: [] }) });
-  if (f.checkIn) active.push({ label: 'Needs a check-in', clear: () => set({ checkIn: false }) });
   if (f.repeating) active.push({ label: 'Repeating', clear: () => set({ repeating: false }) });
   if (f.withNotes) active.push({ label: 'Has notes', clear: () => set({ withNotes: false }) });
   if (f.measured) active.push({ label: 'Has measures', clear: () => set({ measured: false }) });
@@ -155,7 +151,7 @@ export function FilterBar({
           </button>
         )}
         {mine.map((s) => (
-          <span key={s.id} className={`fsaved${same(s.filter, f) ? ' is-on' : ''}`}>
+          <span key={s.id} className={`fsaved${same(withDefaults(s.filter), f) ? ' is-on' : ''}`}>
             <button type="button" onClick={() => setFilter(viewKey, s.filter)} title={`Use the saved filter “${s.name}”`}>
               <Icon name="pin" size={13} />
               {s.name}
@@ -221,20 +217,6 @@ export function FilterBar({
                     {d.label}
                   </Chip>
                 ))}
-              </fieldset>
-            )}
-            {groups.includes('rating') && (
-              <fieldset>
-                <legend>Ongoing items</legend>
-                {RATINGS.map((r) => (
-                  <Chip key={r} on={f.ratings.includes(r)} onClick={() => set({ ratings: toggle(f.ratings, r) })}>
-                    <i className={`fdot rate-${r}`} style={{ background: 'var(--r)' }} />
-                    {RATING_LABEL[r]}
-                  </Chip>
-                ))}
-                <Chip on={f.checkIn} onClick={() => set({ checkIn: !f.checkIn })}>
-                  Needs a check-in
-                </Chip>
               </fieldset>
             )}
             {groups.includes('other') && (

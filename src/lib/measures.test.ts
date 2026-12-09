@@ -16,7 +16,6 @@ import {
   parseReading,
   readingsOf,
 } from './measures';
-import { layoutStack } from './stack';
 import { measureReview } from './stats';
 import { Store } from './store';
 import { itemFromRow, itemToRow, syncOnce, type Remote } from './syncCore';
@@ -248,15 +247,6 @@ describe('progress follows measures', () => {
     store.setKind(ini2.id, 'task');
     expect(store.items.get(ini2.id)!.measures!.length).toBe(1);
     expect(measureScore(store.items.get(ini2.id)!, store.ix.latest)).toBe(null);
-  });
-
-  it('the drawn pyramid fills a measured block by its measures', () => {
-    const { store, goal, obj } = pyramid();
-    const solo = store.createItem({ title: 'Solo', parentId: obj.id, kind: 'initiative' });
-    const m = store.addMeasure(solo.id, target(0, 4))!;
-    store.recordReading(solo.id, m.id, 3);
-    const blocks = layoutStack(store.ix, store.items.get(goal.id)!, false).blocks;
-    expect(blocks.find((b) => b.item.id === solo.id)!.done).toBe(0.75);
   });
 });
 

@@ -208,7 +208,7 @@ export class Store {
   setKind(id: string, kind: Kind): boolean {
     const cur = this.ix.byId.get(id);
     if (!cur || cur.kind === kind || kindBlocked(this.ix, cur, kind)) return false;
-    // A task never runs on unrated: an ongoing item made a task becomes a daily habit.
+    // A task is never ongoing: an ongoing item made a task becomes a daily habit.
     const patch: Partial<Item> = kind === 'task' && cur.ongoing ? { kind, ...asHabit(cur, dayOf(this.clock().toISOString())) } : { kind };
     this.commit({ items: [this.touch(cur, patch)] });
     return true;
@@ -225,24 +225,6 @@ export class Store {
     // finished, dropped or blocked. Switching back starts it as not started.
     const patch: Partial<Item> = ongoing ? { ongoing, status: 'active', completedAt: null } : { ongoing, status: 'todo' };
     this.commit({ items: [this.touch(cur, patch)] });
-  }
-
-  /**
-   * Records how an ongoing item is going. Each day keeps one rating in the log, so changing
-   * your mind the same day replaces it instead of adding another.
-   */
-  rate(id: string, rating: number) {
-    const cur = this.items.get(id);
-    if (!cur || rating < 1 || rating > 5) return;
-    const stamp = this.clock().toISOString();
-    const day = dayOf(stamp);
-    const sameDay = [...this.logs.values()].find(
-      (l) => !l.deleted && l.itemId === id && l.kind === 'rating' && dayOf(l.at) === day,
-    );
-    const log: LogEntry = sameDay
-      ? { ...sameDay, text: String(rating), at: stamp, updatedAt: this.nextStamp(sameDay.updatedAt) }
-      : { id: uuid(), itemId: id, kind: 'rating', text: String(rating), at: stamp, updatedAt: stamp, deleted: false };
-    this.commit({ items: [this.touch(cur, { rating, ratedAt: stamp })], logs: [log] });
   }
 
   /* ---------- measures ---------- */
@@ -757,8 +739,6 @@ function newer<T extends { updatedAt: string }>(incoming: T, existing: T | undef
 function asHabit(cur: Item, today: Day): Partial<Item> {
   return {
     ongoing: false,
-    rating: null,
-    ratedAt: null,
     chore: false,
     repeat: cur.repeat ?? 'daily',
     planned: cur.planned ?? today,

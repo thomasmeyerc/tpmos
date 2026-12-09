@@ -59,8 +59,6 @@ export interface ItemRow {
   planned_date: string | null;
   repeat_rule: string | null;
   ongoing: boolean;
-  rating: number | null;
-  rated_at: string | null;
   /** Missing on a database that has not had the chore column added yet. */
   chore?: boolean;
   /** Missing on a database that has not had the measures column added yet. */
@@ -100,8 +98,6 @@ export function itemToRow(i: Item): ItemRow {
     planned_date: i.planned,
     repeat_rule: i.repeat,
     ongoing: !!i.ongoing,
-    rating: i.rating ?? null,
-    rated_at: i.ratedAt ?? null,
     chore: !!i.chore,
     measures: i.measures ?? [],
     sort_order: i.sort,
@@ -125,8 +121,6 @@ export function itemFromRow(r: ItemRow): Item {
     planned: r.planned_date,
     repeat: r.repeat_rule as Item['repeat'],
     ongoing: !!r.ongoing,
-    rating: r.rating ?? null,
-    ratedAt: r.rated_at ? iso(r.rated_at) : null,
     chore: !!r.chore,
     measures: Array.isArray(r.measures) ? r.measures : [],
     sort: r.sort_order,

@@ -1,6 +1,5 @@
 import { setClock, setDateFormat, setWeekStartsOn } from './lib/dates';
 import { DEFAULT_LEVEL_NAMES, getSettings, subscribeSettings, type Settings } from './lib/settings';
-import { setStaleDays } from './lib/tree';
 import { KINDS, KIND_LABEL } from './lib/types';
 
 const systemDark = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -27,7 +26,6 @@ function apply() {
   setWeekStartsOn(s.weekStartsOn);
   setClock(s.clock);
   setDateFormat(s.dateFormat);
-  setStaleDays(s.checkInDays);
 }
 
 export function initSettings() {

@@ -1,5 +1,5 @@
 import { Icon, KindIcon } from '../components/bits';
-import { KINDS, KIND_LABEL, RATINGS, RATING_LABEL, type Kind } from '../lib/types';
+import { KINDS, KIND_LABEL, type Kind } from '../lib/types';
 import { ViewHead } from '../components/ViewHead';
 
 const LEVELS: Record<Kind, { what: string; example: string }> = {
@@ -45,7 +45,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'pyramid',
     title: 'When plans change: Pyramid and Timeline',
-    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Nested to Pyramid to see each goal as a triangle of its own: the goal at the tip, each level a band split into its items and filled as work gets done, and tasks along the base in the colour of how they stand. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
+    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Nested to Overview to see how it is all going: each goal with its share done, its objectives as tiles, everything under an objective nested inside its tile with a bar split by how the work stands, and every task as a dot in that colour (round for habits). Timeline shows everything with dates side by side, so clashes and gaps are visible.',
   },
   {
     icon: 'search',
@@ -55,7 +55,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'settings',
     title: 'To make it yours: Settings',
-    text: 'Sign in to sync between your devices, and turn on Reminders for a morning list of what is due and an evening nudge about habits left (on iPhone, open TPMos from the Home Screen first). Choose theme, text size and density, pick which views are in the menu and which four sit in the iPhone tab bar, and set how long before a rating asks for a check-in. On iPhone, Settings and this page are in the More menu. Pull down at the top of any page to reload the app.',
+    text: 'Sign in to sync between your devices, and turn on Reminders for a morning list of what is due and an evening nudge about habits left (on iPhone, open TPMos from the Home Screen first). Choose theme, text size and density, pick which views are in the menu and which four sit in the iPhone tab bar. On iPhone, Settings and this page are in the More menu. Pull down at the top of any page to reload the app.',
   },
 ];
 
@@ -208,8 +208,8 @@ export function About() {
         </p>
         <p>
           Progress is counted, not estimated: the bar on an item shows how many of the tasks below it are done, unless
-          the item has measures (below), which then decide it. Work you mark as dropped leaves the count, so dropping something is an honest way to make progress. A task has
-          two dates with different jobs: the day you plan to work on it and the day it is due. When either one is
+          the item has measures (below), which then decide it. Work you mark as dropped leaves the count, so dropping
+          something is an honest way to make progress. A task has two dates with different jobs: the day you plan to work on it and the day it is due. When either one is
           today or has passed, the task counts in the number on To do and moves to the top of the list; a due day
           that has passed shows in red.
         </p>
@@ -221,20 +221,8 @@ export function About() {
         </h2>
         <p>
           For things that never finish, like “Answer customers within one working day”. Make an objective or initiative
-          ongoing in its details: it then has no end and no status. You rate how it is going instead. At task level,
-          what keeps going is a habit.
-        </p>
-        <div className="ratescale" aria-hidden="true">
-          {RATINGS.map((r) => (
-            <span key={r} className={`rate-${r}`}>
-              <i />
-              {RATING_LABEL[r]}
-            </span>
-          ))}
-        </div>
-        <p>
-          They carry the loop mark and the colour of their rating everywhere. A rating fades after a week (you can
-          change this in Settings) as a nudge to check in; Habits lets you rate them in one tap.
+          ongoing in its details: it then has no end and no status, and carries the loop mark everywhere. Give it KPIs
+          to see how it is going. At task level, what keeps going is a habit.
         </p>
       </section>
 

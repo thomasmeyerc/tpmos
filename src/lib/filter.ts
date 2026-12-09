@@ -1,6 +1,6 @@
 import { addDays, endOfMonth } from './dates';
 import { measuresOf } from './measures';
-import { isOpen, needsCheckIn, pathOf, progress, type Index } from './tree';
+import { isOpen, pathOf, progress, type Index } from './tree';
 import { RANK, type Day, type Item, type Kind, type Status } from './types';
 
 /** Status as the filter sees it: an ongoing item has no status of its own, so it is its own state. */
@@ -9,27 +9,15 @@ export type StateKey = Status | 'ongoing';
 /** When something is due (its end date), or whether it has dates at all. */
 export type DateKey = 'any' | 'overdue' | 'today' | 'week' | 'month' | 'later' | 'none' | 'dated';
 
-export type SortKey =
-  | 'manual'
-  | 'title'
-  | 'end'
-  | 'start'
-  | 'planned'
-  | 'status'
-  | 'kind'
-  | 'created'
-  | 'updated'
-  | 'progress'
-  | 'rating';
+export const SORT_KEYS = ['manual', 'title', 'end', 'start', 'planned', 'status', 'kind', 'created', 'updated', 'progress'] as const;
+
+export type SortKey = (typeof SORT_KEYS)[number];
 
 export interface ItemFilter {
   text: string;
   kinds: Kind[];
   states: StateKey[];
   dates: DateKey;
-  ratings: number[];
-  /** Only ongoing items whose rating is due for a check-in. */
-  checkIn: boolean;
   repeating: boolean;
   withNotes: boolean;
   /** Only items with key results, measures or KPIs. Missing in filters saved before measures. */
@@ -44,8 +32,6 @@ export const EMPTY_FILTER: ItemFilter = {
   kinds: [],
   states: [],
   dates: 'any',
-  ratings: [],
-  checkIn: false,
   repeating: false,
   withNotes: false,
   measured: false,
@@ -53,14 +39,25 @@ export const EMPTY_FILTER: ItemFilter = {
   desc: false,
 };
 
+/**
+ * A filter as saved, possibly by an older version, filled in with defaults. Conditions that no
+ * longer exist (rating, needs a check-in) are dropped, and a sort that is gone falls back to the
+ * pyramid order.
+ */
+export function withDefaults(saved: Partial<ItemFilter> | undefined): ItemFilter {
+  const f = { ...EMPTY_FILTER, ...(saved ?? {}) } as ItemFilter & Record<string, unknown>;
+  delete f.ratings;
+  delete f.checkIn;
+  if (!(SORT_KEYS as readonly string[]).includes(f.sort)) f.sort = 'manual';
+  return f;
+}
+
 /** How many filter conditions are on (search and sort do not count). */
 export function activeCount(f: ItemFilter): number {
   return (
     (f.kinds.length ? 1 : 0) +
     (f.states.length ? 1 : 0) +
     (f.dates !== 'any' ? 1 : 0) +
-    (f.ratings.length ? 1 : 0) +
-    Number(f.checkIn) +
     Number(f.repeating) +
     Number(f.withNotes) +
     Number(!!f.measured)
@@ -105,8 +102,6 @@ export function matches(i: Item, f: ItemFilter, now: Day): boolean {
   if (f.kinds.length && !f.kinds.includes(i.kind)) return false;
   if (f.states.length && !f.states.includes(stateOf(i))) return false;
   if (!dateMatch(i, f.dates, now)) return false;
-  if (f.ratings.length && !(i.ongoing && i.rating && f.ratings.includes(i.rating))) return false;
-  if (f.checkIn && !(i.ongoing && needsCheckIn(i, now))) return false;
   if (f.repeating && !i.repeat) return false;
   if (f.withNotes && !i.notes.trim()) return false;
   if (f.measured && !measuresOf(i).length) return false;
@@ -130,7 +125,7 @@ const STATUS_ORDER: Record<StateKey, number> = { blocked: 0, active: 1, todo: 2,
 
 /**
  * How two items compare under a sort, or null for the manual (pyramid) order. Items missing the
- * value sorted on (no due date, no rating) always go last, whichever direction.
+ * value sorted on (no due date, no progress) always go last, whichever direction.
  */
 export function comparator(ix: Index, sort: SortKey, desc: boolean): ((a: Item, b: Item) => number) | null {
   if (sort === 'manual') return null;
@@ -169,8 +164,6 @@ export function comparator(ix: Index, sort: SortKey, desc: boolean): ((a: Item, 
         const rb = ratio(b);
         return missingLast(ra, rb, (ra ?? 0) - (rb ?? 0));
       }
-      case 'rating':
-        return missingLast(a.rating ?? null, b.rating ?? null, (a.rating ?? 0) - (b.rating ?? 0));
     }
     return 0;
   };

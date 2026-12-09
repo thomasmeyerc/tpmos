@@ -55,6 +55,21 @@ test.describe('item panel', () => {
   });
 });
 
+test.describe('ongoing items', () => {
+  test('have no rating: the row says Ongoing and the details ask nothing about how it is going', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByPlaceholder('Search the pyramid').fill('Answer customers');
+    const row = page.locator('.tree .trow', { hasText: 'Answer customers within one working day' });
+    await expect(row.locator('.ongoing-chip')).toHaveText('Ongoing');
+    await row.locator('.trow-title').click();
+    const detail = page.locator('.detail');
+    await expect(detail.getByRole('radio', { name: 'Ongoing' })).toBeChecked();
+    await expect(detail.getByText('How is it going?')).toHaveCount(0);
+    await expect(detail.getByRole('radiogroup', { name: /going/ })).toHaveCount(0);
+  });
+});
+
 test.describe('To do', () => {
   test('lists goal tasks and chores, never habits', async ({ page }) => {
     await openWithSample(page);
@@ -360,18 +375,79 @@ test.describe('How it works', () => {
   });
 });
 
-test.describe('drawn pyramid', () => {
-  test('draws the pyramid as a triangle, and a block opens its item', async ({ page }) => {
+test.describe('overview', () => {
+  const openOverview = async (page: import('@playwright/test').Page) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
-    await page.getByRole('radio', { name: 'Pyramid' }).click();
-    const tip = page.locator('.stk-block[aria-label^="Goal Happy life"]');
-    await expect(tip).toBeVisible();
-    await expect(page.locator('.stk-block')).not.toHaveCount(0);
+    await page.getByRole('radio', { name: 'Overview' }).click();
+    await expect(page.locator('.ov')).toBeVisible();
+  };
+
+  test('shows the goal, its objectives as tiles and what is under them, and opens what is tapped', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openOverview(page);
+    await expect(page.locator('.ov-head-goal')).toContainText('Happy life');
+    await expect(page.locator('.ov-head-goal .ov-pct')).toHaveText(/^\d+%$/);
+    await expect(page.locator('.ov-card > .ov-head .ov-head-title')).toHaveText(['Health', 'Wealth', 'Happiness']);
+    // Under Current job, inside the Wealth tile: its initiatives, and the initiatives inside those.
+    const wealth = page.locator('.ov-card', { hasText: 'Wealth' });
+    const job = wealth.locator('.ov-node', { has: page.locator(':scope > .ov-row', { hasText: 'Current job' }) });
+    await expect(job.locator(':scope > .ov-tree > .ov-node > .ov-row .ov-row-title')).toContainText([
+      'Raise customer satisfaction to 90%',
+      'Make monthly reporting',
+      'Answer customers within one working day',
+    ]);
+    await expect(job.locator('.ov-row', { hasText: 'Customer feedback survey' })).toBeVisible();
     await expectNoSidewaysScroll(page);
-    await page.locator('.stk-block[aria-label^="Objective Wealth"]').click();
-    await expect(page.locator('.detail')).toBeVisible();
+
+    await wealth.locator('.ov-head-btn').click();
     await expect(page.locator('.detail-title')).toHaveValue('Wealth');
+    await page.getByRole('button', { name: 'Close details' }).click();
+    await page.getByRole('button', { name: /^Book physio check:/ }).click();
+    await expect(page.locator('.detail-title')).toHaveValue('Book physio check');
+    expect(errors).toEqual([]);
+  });
+
+  test('every task is a dot in the colour of how it stands, and every bar adds up to its count', async ({ page }) => {
+    await openOverview(page);
+    await expect(page.getByRole('button', { name: 'Book physio check: Late or blocked' })).toHaveClass(/ov-h-late/);
+    await expect(page.getByRole('button', { name: 'Get read access to the data warehouse: Late or blocked' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send the survey summary to the team: Due now' })).toHaveClass(/ov-h-today/);
+    await expect(page.getByRole('button', { name: 'Draft the new article structure: Not started' })).toHaveClass(/ov-h-todo/);
+    // Habits are round.
+    await expect(page.getByRole('button', { name: /^Long run, 12 km:/ })).toHaveClass(/is-habit/);
+    // Finished tasks are dots only when finished work is shown.
+    await expect(page.getByRole('button', { name: /^Analyse the October survey answers:/ })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Show finished' }).check();
+    await expect(page.getByRole('button', { name: 'Analyse the October survey answers: Done' })).toBeVisible();
+    // The parts of each row's bar add up to the count beside it.
+    const rows = await page.locator('.ov-row:has(.ov-bar)').evaluateAll((els) =>
+      els.map((el) => ({
+        count: el.querySelector('.ov-row-count')?.textContent ?? '',
+        parts: [...el.querySelectorAll('.ov-bar i')].reduce((n, i) => n + Number((i as HTMLElement).style.flexGrow), 0),
+      })),
+    );
+    expect(rows.length).toBeGreaterThan(5);
+    for (const r of rows.filter((x) => x.count.includes('/'))) expect(String(r.parts)).toBe(r.count.split('/')[1]);
+  });
+
+  test('a filter dims what does not match and keeps the rest', async ({ page }) => {
+    await openOverview(page);
+    await page.getByLabel('Search the pyramid', { exact: true }).filter({ visible: true }).first().fill('survey');
+    await expect(page.locator('.ov-row', { hasText: 'Customer feedback survey' })).not.toHaveClass(/is-dim/);
+    await expect(page.locator('.ov-row', { hasText: 'Roll out the new help centre' })).toHaveClass(/is-dim/);
+  });
+
+  test('a phone or Mac that last showed the drawn pyramid opens on the overview', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const ui = JSON.parse(localStorage.getItem('workos.ui') ?? '{}');
+      localStorage.setItem('workos.ui', JSON.stringify({ ...ui, view: 'pyramid', pyramidMode: 'pyramid' }));
+    });
+    await page.reload();
+    await goTo(page, 'Pyramid');
+    await expect(page.getByRole('radio', { name: 'Overview' })).toBeChecked();
+    await expect(page.locator('.ov-head-goal')).toContainText('Happy life');
   });
 });
 
@@ -390,7 +466,9 @@ test.describe('moving to one goal without areas', () => {
     await page.reload();
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
-    await expect(top.first()).toHaveText('Run a half marathon in May');
+    await expect(top).toHaveText(['Happy life']);
+    const below = page.locator('.tree [role="treeitem"][aria-level="2"] > .trow .trow-title');
+    await expect(below.first()).toHaveText('Run a half marathon in May');
     await expect(page.locator('.tree .trow-title', { hasText: /^Health$/ })).toHaveCount(0);
     const kind = (title: string) =>
       page.locator('.tree .trow', { hasText: title }).first().locator('.kind').getAttribute('aria-label');
@@ -405,12 +483,12 @@ test.describe('Recently deleted', () => {
   test('deleting the whole pyramid can be undone from Settings', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
-    // The top goal is the tip of the drawn pyramid.
-    await page.getByRole('radio', { name: 'Pyramid' }).click();
-    await page.locator('.stk-block[aria-label^="Goal Happy life"]').click();
+    // The top goal heads the overview.
+    await page.getByRole('radio', { name: 'Overview' }).click();
+    await page.locator('.ov-head-goal .ov-head-btn').click();
     await page.locator('.detail').getByRole('button', { name: 'Delete' }).click();
     await page.locator('.detail').getByRole('button', { name: /^Delete this/ }).click();
-    await expect(page.locator('.stk-block')).toHaveCount(0);
+    await expect(page.locator('.ov-goal')).toHaveCount(0);
     await page.getByRole('radio', { name: 'Nested' }).click();
 
     await goTo(page, 'Settings');
@@ -442,36 +520,31 @@ test.describe('search', () => {
 });
 
 test.describe('pyramid levels', () => {
-  const openDrawn = async (page: import('@playwright/test').Page) => {
-    await openWithSample(page);
-    await goTo(page, 'Pyramid');
-    await page.getByRole('radio', { name: 'Pyramid' }).click();
-    await expect(page.locator('.stk')).toBeVisible();
-  };
-
-  test('the nested list starts at the objectives; the top goal is the tip of the drawn pyramid', async ({ page }) => {
+  test('the nested list starts at the top goal, with the objectives one level in', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
-    await expect(top).toHaveText([/Health/, /Wealth/, /Happiness/]);
-    await expect(page.locator('.tree .trow-title', { hasText: 'Happy life' })).toHaveCount(0);
+    await expect(top).toHaveText([/Happy life/]);
+    const objectives = page.locator('.tree [role="treeitem"][aria-level="2"] > .trow .trow-title');
+    await expect(objectives).toHaveText([/Health/, /Wealth/, /Happiness/]);
     // Branches open as deep as before: the objectives inside them are visible.
     await expect(page.locator('.tree .trow-title', { hasText: 'Current job' })).toBeVisible();
-    await page.getByRole('radio', { name: 'Pyramid' }).click();
-    await expect(page.locator('.stk-block[aria-label^="Goal Happy life"]')).toBeVisible();
+    await page.getByRole('radio', { name: 'Overview' }).click();
+    await expect(page.locator('.ov-head-goal')).toContainText('Happy life');
   });
 
-  test('with only a top goal, the drawn pyramid shows it and the nested list says what to add', async ({ page }) => {
+  test('with only a top goal, both the nested list and the overview show it', async ({ page }) => {
     await page.goto('/');
     await page.locator('.quickadd input').fill('Good life');
     await page.locator('.quickadd input').press('Enter');
     await goTo(page, 'Pyramid');
-    await expect(page.getByText('Nothing under Good life yet')).toBeVisible();
-    await page.getByRole('radio', { name: 'Pyramid' }).click();
-    await expect(page.locator('.stk-block[aria-label^="Goal Good life"]')).toBeVisible();
+    await expect(page.locator('.tree .trow-title', { hasText: 'Good life' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Overview' }).click();
+    await expect(page.locator('.ov-head-goal')).toContainText('Good life');
+    await expect(page.locator('.ov-empty')).toContainText('Nothing under Good life yet');
   });
 
-  test('every goal at the top gets a pyramid of its own', async ({ page }) => {
+  test('every goal at the top gets an overview of its own', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
     await page.getByRole('button', { name: 'New item' }).click();
@@ -482,28 +555,10 @@ test.describe('pyramid levels', () => {
     await dialog.getByRole('textbox', { name: 'Name' }).press('Enter');
     await expect(dialog).toHaveCount(0);
     if (await page.locator('.detail').count()) await page.getByRole('button', { name: 'Close details' }).click();
-    await page.getByRole('radio', { name: 'Pyramid', exact: true }).click();
-    await expect(page.getByRole('group', { name: 'Pyramid for Happy life' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Pyramid for Side project' })).toBeVisible();
-    await expect(page.locator('.stk-key')).toHaveCount(1);
-  });
-
-  test('names that do not fit show on hover (Mac) or on a first tap (iPhone)', async ({ page }) => {
-    await openDrawn(page);
-    const peek = page.locator('.stk-peek');
-    const cut = page.locator('.stk-block[aria-label^="Initiative Raise customer satisfaction"]');
-    if (isPhone(page)) {
-      await cut.tap();
-      await expect(peek).toHaveText('Raise customer satisfaction to 90%');
-      await expect(page.locator('.detail')).toHaveCount(0);
-      await cut.tap();
-      await expect(page.locator('.detail')).toBeVisible();
-    } else {
-      await cut.hover();
-      await expect(peek).toHaveText('Raise customer satisfaction to 90%');
-      await page.mouse.move(0, 0);
-      await expect(peek).toHaveCount(0);
-    }
+    await page.getByRole('radio', { name: 'Overview' }).click();
+    await expect(page.getByRole('region', { name: 'Overview of Happy life' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Overview of Side project' })).toBeVisible();
+    await expect(page.locator('.ov-key')).toHaveCount(1);
   });
 });
 

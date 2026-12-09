@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { defaultPersistence } from './lib/db';
-import { EMPTY_FILTER, type ItemFilter } from './lib/filter';
+import { EMPTY_FILTER, withDefaults, type ItemFilter } from './lib/filter';
 import { Store } from './lib/store';
 import { getSettings, subscribeSettings } from './lib/settings';
 import { getSyncState, subscribeSync } from './lib/sync';
@@ -45,7 +45,7 @@ export interface Ui {
   /** Branches the user opened or closed by hand; anything else follows the default. */
   expanded: Record<string, boolean>;
   /** How the Pyramid view draws the pyramid. */
-  pyramidMode: 'nested' | 'pyramid';
+  pyramidMode: 'nested' | 'overview';
   /** The note open in Notes. */
   noteId: string | null;
   /** The filter and sort on each screen that has one. */
@@ -80,9 +80,9 @@ function load(): Ui {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     // Review and Inbox were removed; a saved view of either opens the pyramid.
     if (saved.view === 'review' || saved.view === 'inbox') saved.view = 'pyramid';
-    // Outline is now called Nested, and Stacked (once the Map) is now called Pyramid.
+    // Outline is now called Nested. The drawn pyramid (once Stacked, once the Map) became the Overview.
     if (saved.pyramidMode === 'outline') saved.pyramidMode = 'nested';
-    if (saved.pyramidMode === 'stack' || saved.pyramidMode === 'graph') saved.pyramidMode = 'pyramid';
+    if (['stack', 'graph', 'pyramid'].includes(saved.pyramidMode)) saved.pyramidMode = 'overview';
     // Focus was removed; a saved focus is forgotten.
     delete saved.scopeId;
     return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}), ...linkedView() };
@@ -161,11 +161,11 @@ export const setNoteSort = (noteSort: Ui['noteSort']) => setUi({ noteSort });
 
 /** The filter on a screen; anything saved from an older version is filled in with defaults. */
 export function filterFor(key: string): ItemFilter {
-  return { ...EMPTY_FILTER, ...(ui.filters[key] ?? {}) };
+  return withDefaults(ui.filters[key]);
 }
 
 export function setFilter(key: string, patch: Partial<ItemFilter>) {
-  setUi({ filters: { ...ui.filters, [key]: { ...filterFor(key), ...patch } } });
+  setUi({ filters: { ...ui.filters, [key]: withDefaults({ ...filterFor(key), ...patch }) } });
 }
 
 /** Clears the conditions and the search; the sort stays as chosen. */
@@ -185,7 +185,7 @@ export function deleteSavedFilter(key: string, id: string) {
 
 export function useFilter(key: string): ItemFilter {
   const { filters } = useUi();
-  return { ...EMPTY_FILTER, ...(filters[key] ?? {}) };
+  return withDefaults(filters[key]);
 }
 export const setExpanded = (id: string, open: boolean) => setUi({ expanded: { ...ui.expanded, [id]: open } });
 /** Opens every branch on the way to an item, so it can be seen in the nested list. */

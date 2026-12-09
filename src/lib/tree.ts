@@ -1,4 +1,4 @@
-import { addDays, dayOf, diffDays, nextOccurrence } from './dates';
+import { addDays, diffDays, nextOccurrence } from './dates';
 import { latestReadings, measureScore, type Reading } from './measures';
 import type { Day, Item, Kind, LogEntry } from './types';
 
@@ -199,36 +199,14 @@ export function habitItems(ix: Index, withPaused = false): Item[] {
   return out.sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
 }
 
-/** A rating older than this many days asks for a fresh check-in (set in Settings). */
-let staleDays = 7;
-
-export function setStaleDays(n: number) {
-  staleDays = n;
-}
-
-export function ratingAge(it: Item, now: Day): number | null {
-  return it.ratedAt ? diffDays(dayOf(it.ratedAt), now) : null;
-}
-
-export function needsCheckIn(it: Item, now: Day): boolean {
-  const age = ratingAge(it, now);
-  return age === null || age >= staleDays;
-}
-
-/**
- * Ongoing items that are still running, the ones most in need of attention first:
- * never rated, then the lowest rating, then the oldest check-in.
- */
+/** Ongoing items that are still running, in pyramid order. */
 export function ongoingItems(ix: Index): Item[] {
   const out: Item[] = [];
   for (const it of ix.byId.values()) {
     if (!it.ongoing || !isOpen(it) || hasDroppedAncestor(ix, it)) continue;
     out.push(it);
   }
-  return out.sort(
-    (a, b) =>
-      (a.rating ?? 0) - (b.rating ?? 0) || (a.ratedAt ?? '').localeCompare(b.ratedAt ?? '') || a.sort - b.sort,
-  );
+  return out.sort((a, b) => a.sort - b.sort);
 }
 
 /** The day a task next asks for attention: the planned day, else the due day. */
@@ -263,13 +241,6 @@ export interface Row {
   hasChildren: boolean;
 }
 
-/** True when the outline leaves out the one top goal and starts at the objectives below it. */
-export function topSkipped(ix: Index): boolean {
-  const top = roots(ix);
-  // Several top goals keep their own row, so nothing gets mixed up.
-  return top.length === 1 && top[0].kind === 'goal' && top[0].parentId === null;
-}
-
 /** The pyramid as visible rows, honouring which branches are expanded. */
 export function visibleRows(
   ix: Index,
@@ -277,41 +248,19 @@ export function visibleRows(
   keep: (item: Item) => boolean = () => true,
   /** Sorts each set of siblings; without it the pyramid's own order is kept. */
   order: ((a: Item, b: Item) => number) | null = null,
-  /**
-   * Leave out the one top goal and start at the level below it. The top goal is
-   * the reason for everything, so it adds a level of indent without telling anything new.
-   * Branches still open as if it were there, so the open-depth setting means the same.
-   */
-  skipTop = false,
 ): Row[] {
   const rows: Row[] = [];
-  const top = roots(ix);
-  const skip = skipTop && topSkipped(ix);
-  const shift = skip ? 1 : 0;
   const walk = (list: Item[], depth: number) => {
     if (depth > 64) return;
     for (const item of order ? [...list].sort(order) : list) {
       if (!keep(item)) continue;
       const kids = childrenOf(ix, item.id);
       rows.push({ item, depth, hasChildren: kids.some(keep) });
-      if (kids.length && expanded(item.id, depth + shift)) walk(kids, depth + 1);
+      if (kids.length && expanded(item.id, depth)) walk(kids, depth + 1);
     }
   };
-  // The left-out top goal still decides what is shown below it, as its own row would.
-  if (skip) {
-    if (keep(top[0])) walk(childrenOf(ix, top[0].id), 0);
-  } else walk(top, 0);
+  walk(roots(ix), 0);
   return rows;
 }
 
 
-/** The most recent ratings of an ongoing item, oldest first. */
-export function ratingHistory(logs: Iterable<LogEntry>, itemId: string, n = 12): { at: string; value: number }[] {
-  const out: { at: string; value: number }[] = [];
-  for (const l of logs) {
-    if (l.deleted || l.kind !== 'rating' || l.itemId !== itemId) continue;
-    const value = Number(l.text);
-    if (value >= 1 && value <= 5) out.push({ at: l.at, value });
-  }
-  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(-n);
-}

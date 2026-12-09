@@ -27,13 +27,10 @@ import {
   type Item,
   type Kind,
   type Repeat,
-  RATINGS,
-  RATING_LABEL,
 } from '../lib/types';
 import { openItem, store, useData, useSettings } from '../state';
 import { Bar, Check, Icon, KindIcon, QuickAdd } from './bits';
 import { KindMenu } from './Menus';
-import { RatingPanel } from './Rating';
 import { MovePicker } from './MovePicker';
 import { DateInput } from './DateInput';
 import { MeasuresPanel, readingLogText } from './Measures';
@@ -228,10 +225,11 @@ export function Detail({ item }: { item: Item }) {
   const habit = isHabit(item);
   const now = today();
   // A habit's ticks already show in its days and history, so its log keeps only what was written.
-  const entries = logsFor(logs, item.id).filter((l) => !habit || l.kind !== 'done');
+  // Ratings of ongoing items are gone; old ones stay in the data but are not shown.
+  const entries = logsFor(logs, item.id).filter((l) => l.kind !== 'rating' && (!habit || l.kind !== 'done'));
   const patch = (p: Partial<Item>) => store.updateItem(item.id, p);
   const below = kids.length ? ` and the ${kids.length === 1 ? 'item' : 'items'} below it` : '';
-  // An ongoing item is rated, not finished, so its KPIs do not turn into progress.
+  // An ongoing item is never finished, so its KPIs do not turn into progress.
   const measured = !item.ongoing && measuresOf(item).length > 0;
 
   return (
@@ -318,7 +316,7 @@ export function Detail({ item }: { item: Item }) {
 
         {habit && <HabitPanel item={item} />}
 
-        {/* An ongoing item has no status: it is never started or done, only rated. A habit is ticked off by the day instead. */}
+        {/* An ongoing item has no status: it is never started or done. A habit is ticked off by the day instead. */}
         {!item.ongoing && !habit && (
           <div className="seg" role="radiogroup" aria-label="Status">
             {STATUSES.map((s) => (
@@ -382,7 +380,6 @@ export function Detail({ item }: { item: Item }) {
         </div>
         )}
 
-        {item.ongoing && <RatingPanel item={item} logs={logs.values()} />}
         {canMeasure(item) && item.ongoing && <MeasuresPanel item={item} />}
 
         {isTask && !habit && (
@@ -499,15 +496,6 @@ export function Detail({ item }: { item: Item }) {
                   {l.kind === 'measure' ? (
                     <p className="log-reading">
                       <Icon name="gauge" size={14} /> {readingLogText(item, l)}
-                    </p>
-                  ) : l.kind === 'rating' && RATING_LABEL[Number(l.text)] ? (
-                    <p className="log-rating">
-                      <span className={`pips rate-${l.text}`} aria-hidden="true">
-                        {RATINGS.map((r) => (
-                          <i key={r} className={r <= Number(l.text) ? 'on' : ''} />
-                        ))}
-                      </span>
-                      Rated {RATING_LABEL[Number(l.text)].toLowerCase()}
                     </p>
                   ) : (
                     <p>{l.text}</p>

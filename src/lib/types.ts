@@ -18,11 +18,8 @@ export interface Item {
   /** The day I intend to work on it. Drives the Today view. */
   planned: Day | null;
   repeat: Repeat | null;
-  /** An objective or initiative that runs without an end, so it is rated rather than finished. Never a task. */
+  /** An objective or initiative that runs without an end, so it is never finished. Never a task. */
   ongoing?: boolean;
-  /** How an ongoing item is going, 1 (struggling) to 5 (excellent). */
-  rating?: number | null;
-  ratedAt?: string | null;
   /** A task that just needs doing and deliberately stays outside the pyramid (fix the tap). */
   chore?: boolean;
   /**
@@ -41,6 +38,7 @@ export interface Item {
 
 /**
  * 'review' entries came from the weekly review, which is gone; old ones still show in an item's log.
+ * 'rating' entries came from rating ongoing items, which is gone too; old ones are kept but not shown.
  * 'measure' entries are readings of a measure, with the measure and value as JSON in the text.
  */
 export type LogKind = 'note' | 'done' | 'review' | 'rating' | 'measure';
@@ -150,12 +148,3 @@ export interface Note {
   deleted: boolean;
 }
 
-export const RATINGS = [1, 2, 3, 4, 5] as const;
-
-export const RATING_LABEL: Record<number, string> = {
-  1: 'Struggling',
-  2: 'Slipping',
-  3: 'Mixed',
-  4: 'Going well',
-  5: 'Excellent',
-};

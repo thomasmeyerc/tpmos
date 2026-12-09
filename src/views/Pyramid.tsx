@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Bar, Check, DateChip, Empty, Icon, KindIcon, QuickAdd, StatusTag } from '../components/bits';
+import { Bar, Check, DateChip, Empty, Icon, KindIcon, OngoingChip, QuickAdd, StatusTag } from '../components/bits';
 import { AddMenu, KindMenu } from '../components/Menus';
 import { NewItemDialog } from '../components/NewItemDialog';
-import { RatingBadge } from '../components/Rating';
 import { MeasureChip } from '../components/Measures';
 import { dateRange } from '../lib/dates';
-import { isOpen, pathOf, progress, roots, topSkipped, visibleRows } from '../lib/tree';
+import { isOpen, pathOf, progress, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
-import { Stack } from './Stack';
+import { Overview } from './Overview';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
 import { today } from '../lib/dates';
@@ -21,7 +20,7 @@ const INDENT = 16;
 export function Pyramid() {
   const { ix } = useData();
   const { expanded, selectedId, pyramidMode } = useUi();
-  const drawn = pyramidMode === 'pyramid';
+  const drawn = pyramidMode === 'overview';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
   const [menu, setMenu] = useState<{ type: 'add' | 'kind'; item: Item; depth: number; anchor: HTMLElement } | null>(null);
@@ -31,8 +30,6 @@ export function Pyramid() {
   const settings = useSettings();
   /** Branches open as deep as set in Settings, until the user opens or closes them. */
   const isExpanded = (id: string, depth: number) => expanded[id] ?? depth < settings.openDepth;
-  // The one top goal is left out of the nested list (it is the tip of the drawn pyramid), so rows start one level down.
-  const lift = topSkipped(ix) ? 1 : 0;
   const f = useFilter('pyramid');
   const filtering = isFiltering(f);
   const now = today();
@@ -44,11 +41,8 @@ export function Pyramid() {
   const canDrag = !filtering && f.sort === 'manual';
   const keep = (i: Item) =>
     (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i));
-  // The top goal the nested list leaves out, when it is shown at all (it is still the tip of the drawn pyramid).
-  const skippedTop = lift ? roots(ix)[0] : undefined;
-  const topShown = !!skippedTop && keep(skippedTop);
   const rows = useMemo(
-    () => visibleRows(ix, tf ? () => true : isExpanded, keep, order, true),
+    () => visibleRows(ix, tf ? () => true : isExpanded, keep, order),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ix, expanded, showClosed, settings.openDepth, tf, order],
   );
@@ -59,7 +53,7 @@ export function Pyramid() {
   while (addAfter >= 0 && addAfter + 1 < rows.length && rows[addAfter + 1].depth > rows[addParent].depth) addAfter++;
 
   const startAdding = (item: Item, depth: number, kind: Kind) => {
-    if (!isExpanded(item.id, depth + lift)) setExpanded(item.id, true);
+    if (!isExpanded(item.id, depth)) setExpanded(item.id, true);
     setAdding({ id: item.id, kind });
   };
 
@@ -92,7 +86,7 @@ export function Pyramid() {
           <Icon name="plus" size={16} /> New item
         </button>
         <div className="seg seg-small seg-nowrap" role="radiogroup" aria-label="Show the pyramid as">
-          {(['nested', 'pyramid'] as const).map((m) => (
+          {(['nested', 'overview'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -101,7 +95,7 @@ export function Pyramid() {
               className={`seg-btn${pyramidMode === m ? ' is-on' : ''}`}
               onClick={() => setPyramidMode(m)}
             >
-              {m === 'nested' ? 'Nested' : 'Pyramid'}
+              {m === 'nested' ? 'Nested' : 'Overview'}
             </button>
           ))}
         </div>
@@ -110,21 +104,17 @@ export function Pyramid() {
       <FilterBar
         viewKey="pyramid"
         placeholder="Search the pyramid"
-        groups={['kind', 'state', 'dates', 'rating', 'other']}
-        sorts={['manual', 'title', 'end', 'start', 'status', 'kind', 'progress', 'rating', 'created', 'updated']}
+        groups={['kind', 'state', 'dates', 'other']}
+        sorts={['manual', 'title', 'end', 'start', 'status', 'kind', 'progress', 'created', 'updated']}
       />
 
-      {drawn && (rows.length > 0 || topShown) ? (
-        <Stack showFinished={showClosed} highlight={tf} />
+      {drawn && rows.length > 0 ? (
+        <Overview showFinished={showClosed} highlight={tf} />
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">
           <button type="button" className="link" onClick={() => clearFilter('pyramid')}>
             Clear the filter
           </button>
-        </Empty>
-      ) : rows.length === 0 && topShown ? (
-        <Empty title={`Nothing under ${skippedTop!.title || 'your top goal'} yet`}>
-          Use “New item” to add an objective, like Health or Success in current job, and build downwards from it.
         </Empty>
       ) : rows.length === 0 ? (
         <Empty title="The pyramid is empty">Use “New item” to add a top goal and build downwards from it.</Empty>
@@ -135,7 +125,7 @@ export function Pyramid() {
         )}
         <div className="sheet tree" role="tree" data-scroll-x>
           {rows.flatMap(({ item, depth, hasChildren }, i) => {
-            const open = tf ? true : isExpanded(item.id, depth + lift);
+            const open = tf ? true : isExpanded(item.id, depth);
             const isTask = item.kind === 'task';
             const dates = dateRange(item.start, item.end);
             const row = (
@@ -193,7 +183,7 @@ export function Pyramid() {
                     {item.repeat && <Icon name="repeat" size={13} />}
                   </button>
                   <span className="trow-meta">
-                    {/* A task shows done and in progress on its tick box, an ongoing item on its rating. */}
+                    {/* A task shows done and in progress on its tick box; an ongoing item has no status, only the loop mark. */}
                     {/* In progress is the usual state, so it is a dot; only the states that need a second look get a tag. */}
                     {item.status === 'active' && !item.ongoing && !isTask && (
                       <span className="activedot" role="img" aria-label="In progress" title="In progress" />
@@ -201,7 +191,7 @@ export function Pyramid() {
                     {(item.status === 'blocked' || item.status === 'dropped' || (item.status === 'done' && !isTask)) &&
                       !item.ongoing && <StatusTag status={item.status} />}
                     {item.ongoing ? (
-                      <RatingBadge item={item} />
+                      <OngoingChip />
                     ) : isTask ? (
                       settings.showDates && <DateChip item={item} />
                     ) : (
