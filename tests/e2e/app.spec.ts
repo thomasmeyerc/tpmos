@@ -36,6 +36,23 @@ test.describe('item panel', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  // In a narrower window the panel floats as a fixed, scrolling layer, and Safari clips a dialog
+  // inside it to the panel. The Move dialog has to open over the whole window instead.
+  test('Move opens over the whole window, not inside the panel', async ({ page }) => {
+    await page.setViewportSize({ width: Math.min(page.viewportSize()!.width, 1100), height: page.viewportSize()!.height });
+    await openWithSample(page);
+    await page.getByRole('button', { name: /^Search/ }).filter({ visible: true }).first().click();
+    await page.keyboard.type('Send the surve');
+    await page.getByRole('option', { name: /Send the surve/ }).first().click();
+    await page.locator('.detail-actions').getByRole('button', { name: 'Move', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: /^Move / });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((el) => !el.closest('.detail'))).toBe(true);
+    const box = (await dialog.boundingBox())!;
+    const width = page.viewportSize()!.width;
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+  });
 });
 
 test.describe('To do', () => {
