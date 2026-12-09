@@ -55,6 +55,21 @@ test.describe('item panel', () => {
   });
 });
 
+test.describe('ongoing items', () => {
+  test('have no rating: the row says Ongoing and the details ask nothing about how it is going', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByPlaceholder('Search the pyramid').fill('Answer customers');
+    const row = page.locator('.tree .trow', { hasText: 'Answer customers within one working day' });
+    await expect(row.locator('.ongoing-chip')).toHaveText('Ongoing');
+    await row.locator('.trow-title').click();
+    const detail = page.locator('.detail');
+    await expect(detail.getByRole('radio', { name: 'Ongoing' })).toBeChecked();
+    await expect(detail.getByText('How is it going?')).toHaveCount(0);
+    await expect(detail.getByRole('radiogroup', { name: /going/ })).toHaveCount(0);
+  });
+});
+
 test.describe('To do', () => {
   test('lists goal tasks and chores, never habits', async ({ page }) => {
     await openWithSample(page);
@@ -390,7 +405,9 @@ test.describe('moving to one goal without areas', () => {
     await page.reload();
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
-    await expect(top.first()).toHaveText('Run a half marathon in May');
+    await expect(top).toHaveText(['Happy life']);
+    const below = page.locator('.tree [role="treeitem"][aria-level="2"] > .trow .trow-title');
+    await expect(below.first()).toHaveText('Run a half marathon in May');
     await expect(page.locator('.tree .trow-title', { hasText: /^Health$/ })).toHaveCount(0);
     const kind = (title: string) =>
       page.locator('.tree .trow', { hasText: title }).first().locator('.kind').getAttribute('aria-label');
@@ -449,24 +466,25 @@ test.describe('pyramid levels', () => {
     await expect(page.locator('.stk')).toBeVisible();
   };
 
-  test('the nested list starts at the objectives; the top goal is the tip of the drawn pyramid', async ({ page }) => {
+  test('the nested list starts at the top goal, with the objectives one level in', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
-    await expect(top).toHaveText([/Health/, /Wealth/, /Happiness/]);
-    await expect(page.locator('.tree .trow-title', { hasText: 'Happy life' })).toHaveCount(0);
+    await expect(top).toHaveText([/Happy life/]);
+    const objectives = page.locator('.tree [role="treeitem"][aria-level="2"] > .trow .trow-title');
+    await expect(objectives).toHaveText([/Health/, /Wealth/, /Happiness/]);
     // Branches open as deep as before: the objectives inside them are visible.
     await expect(page.locator('.tree .trow-title', { hasText: 'Current job' })).toBeVisible();
     await page.getByRole('radio', { name: 'Pyramid' }).click();
     await expect(page.locator('.stk-block[aria-label^="Goal Happy life"]')).toBeVisible();
   });
 
-  test('with only a top goal, the drawn pyramid shows it and the nested list says what to add', async ({ page }) => {
+  test('with only a top goal, both the nested list and the drawn pyramid show it', async ({ page }) => {
     await page.goto('/');
     await page.locator('.quickadd input').fill('Good life');
     await page.locator('.quickadd input').press('Enter');
     await goTo(page, 'Pyramid');
-    await expect(page.getByText('Nothing under Good life yet')).toBeVisible();
+    await expect(page.locator('.tree .trow-title', { hasText: 'Good life' })).toBeVisible();
     await page.getByRole('radio', { name: 'Pyramid' }).click();
     await expect(page.locator('.stk-block[aria-label^="Goal Good life"]')).toBeVisible();
   });

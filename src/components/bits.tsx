@@ -142,6 +142,25 @@ export function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
   );
 }
 
+/** The sign that an item runs on without an end. */
+export function OngoingMark({ size = 14 }: { size?: number }) {
+  return (
+    <span className="ongoing-mark" role="img" aria-label="Ongoing" title="Ongoing">
+      <Icon name="ongoing" size={size} />
+    </span>
+  );
+}
+
+/** In a list row, where an end date would be: the loop mark and the word. */
+export function OngoingChip() {
+  return (
+    <span className="chip chip-plain ongoing-chip" title="Ongoing: no end date">
+      <Icon name="ongoing" size={13} />
+      Ongoing
+    </span>
+  );
+}
+
 export function StatusTag({ status }: { status: Status }) {
   return <span className={`tag tag-${status}`}>{STATUS_LABEL[status]}</span>;
 }

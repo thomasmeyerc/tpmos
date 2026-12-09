@@ -642,21 +642,9 @@ export function Settings() {
         </div>
       </Group>
 
-      <Group title="To do and check-ins">
+      <Group title="To do">
         <Row label="Show what is done today">
           <Switch label="Show what is done today" on={s.showDoneToday} onChange={(showDoneToday) => set({ showDoneToday })} />
-        </Row>
-        <Row label="Ask to rate ongoing items after">
-          <Choice
-            label="Ask to rate ongoing items after"
-            value={s.checkInDays}
-            onChange={(checkInDays) => set({ checkInDays })}
-            options={[
-              { value: 3, label: '3 days' },
-              { value: 7, label: '1 week' },
-              { value: 14, label: '2 weeks' },
-            ]}
-          />
         </Row>
       </Group>
 

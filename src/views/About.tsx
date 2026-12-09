@@ -1,5 +1,5 @@
 import { Icon, KindIcon } from '../components/bits';
-import { KINDS, KIND_LABEL, RATINGS, RATING_LABEL, type Kind } from '../lib/types';
+import { KINDS, KIND_LABEL, type Kind } from '../lib/types';
 import { ViewHead } from '../components/ViewHead';
 
 const LEVELS: Record<Kind, { what: string; example: string }> = {
@@ -55,7 +55,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'settings',
     title: 'To make it yours: Settings',
-    text: 'Sign in to sync between your devices, and turn on Reminders for a morning list of what is due and an evening nudge about habits left (on iPhone, open TPMos from the Home Screen first). Choose theme, text size and density, pick which views are in the menu and which four sit in the iPhone tab bar, and set how long before a rating asks for a check-in. On iPhone, Settings and this page are in the More menu. Pull down at the top of any page to reload the app.',
+    text: 'Sign in to sync between your devices, and turn on Reminders for a morning list of what is due and an evening nudge about habits left (on iPhone, open TPMos from the Home Screen first). Choose theme, text size and density, pick which views are in the menu and which four sit in the iPhone tab bar. On iPhone, Settings and this page are in the More menu. Pull down at the top of any page to reload the app.',
   },
 ];
 
@@ -221,20 +221,8 @@ export function About() {
         </h2>
         <p>
           For things that never finish, like “Answer customers within one working day”. Make an objective or initiative
-          ongoing in its details: it then has no end and no status. You rate how it is going instead. At task level,
-          what keeps going is a habit.
-        </p>
-        <div className="ratescale" aria-hidden="true">
-          {RATINGS.map((r) => (
-            <span key={r} className={`rate-${r}`}>
-              <i />
-              {RATING_LABEL[r]}
-            </span>
-          ))}
-        </div>
-        <p>
-          They carry the loop mark and the colour of their rating everywhere. A rating fades after a week (you can
-          change this in Settings) as a nudge to check in; Habits lets you rate them in one tap.
+          ongoing in its details: it then has no end and no status, and carries the loop mark everywhere. At task
+          level, what keeps going is a habit.
         </p>
       </section>
     </div>
