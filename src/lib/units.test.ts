@@ -186,6 +186,16 @@ describe('the To do badge', () => {
 });
 
 describe('saved settings from an older version', () => {
+  it('moves amber, the default before the Klar design, to blue; amber chosen since stays', () => {
+    expect(readSettings({}).accent).toBe('blue');
+    // Saved before Klar: every saved copy then held the heading switch, which is now dropped.
+    const old = readSettings({ accent: 'amber', expressiveHeadings: true });
+    expect(old.accent).toBe('blue');
+    expect('expressiveHeadings' in old).toBe(false);
+    expect(readSettings({ accent: 'violet', expressiveHeadings: false }).accent).toBe('violet');
+    expect(readSettings({ accent: 'amber' }).accent).toBe('amber');
+  });
+
   it('keeps a known date format and replaces an unknown one with the European default', () => {
     expect(readSettings({}).dateFormat).toBe('dd/mm/yyyy');
     expect(readSettings({ dateFormat: 'yyyy-mm-dd' }).dateFormat).toBe('yyyy-mm-dd');

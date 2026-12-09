@@ -336,8 +336,11 @@ function NoteEditor({ note }: { note: Note }) {
         </button>
       </div>
 
-      <input
+      <textarea
         className="noteed-title"
+        rows={1}
+        // A new function each render, so React calls it after every change and the box keeps fitting.
+        ref={(el) => fit(el)}
         value={title}
         placeholder="Title"
         aria-label="Title"
@@ -350,7 +353,8 @@ function NoteEditor({ note }: { note: Note }) {
           setInTitle(true);
         }}
         onChange={(e) => {
-          setTitle(e.target.value);
+          // One line of title, wrapped to the width; a pasted line break becomes a space.
+          setTitle(e.target.value.replace(/\n/g, ' '));
           schedule();
         }}
         onKeyDown={(e) => {
@@ -468,7 +472,9 @@ function NoteEditor({ note }: { note: Note }) {
                   onClick={() => openItem(linked.id)}
                 >
                   <KindIcon kind={linked.kind} size={14} />
-                  {KIND_LABEL[linked.kind]} in {parent ? parent.title : 'To do'}
+                  <span className="nb-link-text">
+                    {KIND_LABEL[linked.kind]} in {parent ? parent.title : 'To do'}
+                  </span>
                 </button>
               ) : (
                 b.text.trim() && (

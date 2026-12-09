@@ -18,11 +18,10 @@ function apply() {
   root.dataset.accent = s.accent;
   root.dataset.text = s.textSize;
   root.dataset.density = s.density;
-  root.dataset.headings = s.expressiveHeadings ? 'expressive' : 'plain';
   root.dataset.motion = s.reduceMotion ? 'reduce' : 'auto';
   root.dataset.notefont = s.noteFont;
   const paper = getComputedStyle(root).getPropertyValue('--paper').trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper || '#edf0f3');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper || '#ffffff');
 
   for (const k of KINDS) KIND_LABEL[k] = s.levelNames[k]?.trim() || DEFAULT_LEVEL_NAMES[k];
   setWeekStartsOn(s.weekStartsOn);
