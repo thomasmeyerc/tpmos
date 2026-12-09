@@ -3802,6 +3802,12 @@ kbd {
     margin: 6px 0 0;
   }
 
+  /* Buttons that do not fit beside each other go on to the next line instead of off the screen. */
+  .viewhead-tools {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
   .welcome {
     padding-top: 24px;
   }
@@ -4160,183 +4166,323 @@ kbd {
   margin-top: 6px;
 }
 
-/* ---------- Stacked pyramid ---------- */
+/* ---------- Overview: the pyramid as cards, bars and dots ---------- */
 
-/* The name of a block too narrow to show it, above the block. */
-.stk-peek {
-  position: absolute;
-  z-index: 5;
-  max-width: 220px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: calc(13px * var(--ts));
-  font-weight: 600;
-  line-height: 1.3;
-  text-align: center;
-  transform: translate(-50%, -100%);
-  pointer-events: none;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+/* Every bar and dot uses the same five colours, so how work stands reads the same at every level. */
+.ov-h-done {
+  background: var(--done);
 }
 
-.stk {
-  margin-top: 8px;
+.ov-h-active {
+  background: color-mix(in srgb, var(--now) 42%, var(--surface));
 }
 
-.stk-canvas {
-  position: relative;
+.ov-h-today {
+  background: var(--now);
 }
 
-/* Each goal is its own pyramid, with room between them. */
-.stk-canvas + .stk-canvas {
-  margin-top: 28px;
+.ov-h-late {
+  background: var(--alert);
 }
 
-.stk-svg {
-  display: block;
-  overflow: visible;
+.ov-h-todo {
+  background: color-mix(in srgb, var(--ink) 15%, transparent);
 }
 
-.stk-block {
+.ov {
+  margin-top: 4px;
+}
+
+.ov-goal + .ov-goal {
+  margin-top: 40px;
+}
+
+.ov-head-btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  outline: none;
 }
 
-.stk-base {
-  fill: color-mix(in srgb, var(--done) 10%, var(--sunken));
-}
-
-.stk-fill {
-  fill: color-mix(in srgb, var(--done) 42%, var(--surface));
-}
-
-/* The gaps between blocks, in the page colour, like the bars of the app's mark. */
-.stk-edge {
-  fill: transparent;
-  stroke: var(--paper);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-
-.stk-block:hover .stk-base {
-  fill: color-mix(in srgb, var(--done) 20%, var(--sunken));
-}
-
-.stk-block.is-selected .stk-edge,
-.stk-block:focus-visible .stk-edge {
-  stroke: var(--ink);
-  stroke-width: 2.5;
-}
-
-.stk-done .stk-base {
-  fill: var(--done);
-}
-
-.stk-today .stk-base {
-  fill: var(--now);
-}
-
-.stk-active .stk-base {
-  fill: color-mix(in srgb, var(--now) 45%, var(--surface));
-}
-
-.stk-late .stk-base,
-.stk-blocked .stk-base {
-  fill: var(--alert);
-}
-
-.stk-todo .stk-base,
-.stk-ongoing .stk-base {
-  fill: var(--sunken);
-}
-
-.stk-block.is-dim {
-  opacity: 0.28;
-}
-
-.stk-label,
-.stk-pct,
-.stk-level {
-  pointer-events: none;
-  font-family: var(--body);
-}
-
-.stk-label {
-  font-size: calc(12.5px * var(--ts));
+.ov-head-title {
+  overflow-wrap: anywhere;
+  font-size: calc(17px * var(--ts));
   font-weight: 650;
-  fill: var(--ink);
+  line-height: 1.25;
 }
 
-.stk-pct {
-  font-size: calc(11px * var(--ts));
-  font-weight: 600;
-  fill: var(--ink-2);
+.ov-head-btn:hover .ov-head-title,
+.ov-head.is-selected .ov-head-title {
+  color: var(--now-ink);
+}
+
+.ov-pct {
+  font-size: calc(17px * var(--ts));
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
-/* On the strong colours of the base the name is light. */
-.stk-done .stk-label,
-.stk-late .stk-label,
-.stk-blocked .stk-label {
-  fill: #fff;
+/* The goal on top: its name large, the share done larger, as the headline of the page. */
+.ov-head-goal .ov-head-btn {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 2px;
 }
 
-.stk-today .stk-label {
-  fill: var(--now-on);
-}
-
-.stk-level {
-  font-size: calc(11.5px * var(--ts));
+.ov-eyebrow {
+  grid-column: 1;
+  font-size: calc(12px * var(--ts));
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  fill: var(--ink-3);
+  color: var(--ink-3);
 }
 
-.stk-key {
+.ov-head-goal .ov-head-title {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: calc(24px * var(--ts));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ov-head-goal .ov-pct,
+.ov-head-goal .ongoing-chip {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: end;
+}
+
+.ov-head-goal .ov-pct {
+  font-size: calc(34px * var(--ts));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* A bar split by how the work below stands; the gaps between the parts are the page showing through. */
+.ov-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.ov-bar:empty {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.ov-bar i {
+  display: block;
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.ov-head-goal .ov-bar {
+  height: 12px;
+  margin-top: 12px;
+}
+
+.ov-sum {
+  margin: 7px 0 0;
+  font-size: calc(13px * var(--ts));
+  color: var(--ink-2);
+}
+
+.ov-empty {
+  margin: 16px 0 0;
+  color: var(--ink-2);
+}
+
+/* The objectives side by side as tiles, as many columns as fit, each column filled from the top so
+   a short tile never leaves a hole next to a long one. */
+.ov-grid {
+  columns: 330px;
+  column-gap: 12px;
+  margin-top: 20px;
+}
+
+.ov-card {
+  min-width: 0;
+  margin-bottom: 12px;
+  break-inside: avoid;
+  padding: 16px 16px 12px;
+  border-radius: 14px;
+  background: var(--sunken);
+}
+
+/* Inside a tile: each level under the one above, with a line down the side to show what belongs to what. */
+.ov-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-card > .ov-tree {
+  margin-top: 12px;
+}
+
+.ov-card > .ov-tree > .ov-node {
+  padding: 8px 0 4px;
+  border-top: 0.5px solid var(--line-strong);
+}
+
+.ov-node .ov-tree {
+  margin: 2px 0 0 8px;
+  padding-left: 12px;
+  border-left: 1.5px solid var(--line-strong);
+}
+
+.ov-node .ov-tree > .ov-node {
+  padding-top: 4px;
+}
+
+.ov-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ov-row:hover {
+  background: var(--hover);
+}
+
+.ov-row.is-selected {
+  background: var(--now-tint);
+}
+
+.ov-row .kind {
+  flex: none;
+}
+
+.ov-row-title {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: calc(14.5px * var(--ts));
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.ov-row-count {
+  flex: none;
+  font-size: calc(12.5px * var(--ts));
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-row .ov-bar-small {
+  flex: none;
+  width: 64px;
+  height: 6px;
+  margin: 0;
+}
+
+/* One dot per task, lined up under the item it belongs to. */
+.ov-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 10px 0 4px;
+}
+
+.ov-row + .ov-dots {
+  margin: 4px 0 6px 23px;
+}
+
+.ov-dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.ov-dot.is-habit {
+  border-radius: 50%;
+}
+
+.ov-dot:hover {
+  transform: scale(1.25);
+}
+
+.ov-dot.is-selected {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.ov .is-dim {
+  opacity: 0.3;
+}
+
+.ov-key {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px 16px;
-  margin: 16px 0 0;
+  margin: 24px 0 0;
   padding: 0;
   list-style: none;
   font-size: calc(12px * var(--ts));
   color: var(--ink-2);
 }
 
-.stk-key li {
+.ov-key li {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.stk-key i {
+.ov-key i {
   width: 12px;
   height: 12px;
   border-radius: 3px;
 }
 
-.stk-key-fill {
-  background: color-mix(in srgb, var(--done) 42%, var(--surface));
-}
+/* A finger needs bigger dots than a pointer. */
+@media (max-width: 760px) {
+  .ov-dots {
+    gap: 6px;
+  }
 
-.stk-key-today {
-  background: var(--now);
-}
+  .ov-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+  }
 
-.stk-key-active {
-  background: color-mix(in srgb, var(--now) 45%, var(--surface));
-}
+  .ov-head-goal .ov-head-title {
+    font-size: calc(22px * var(--ts));
+  }
 
-.stk-key-late {
-  background: var(--alert);
-}
-
-.stk-key-todo {
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
+  .ov-head-goal .ov-pct {
+    font-size: calc(30px * var(--ts));
+  }
 }
 
 /* ---------- Habits: rings, week strip, day bubbles and the history grid ---------- */

@@ -6,7 +6,7 @@ import { dateRange } from '../lib/dates';
 import { isOpen, pathOf, progress, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
-import { Stack } from './Stack';
+import { Overview } from './Overview';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
 import { today } from '../lib/dates';
@@ -19,7 +19,7 @@ const INDENT = 16;
 export function Pyramid() {
   const { ix } = useData();
   const { expanded, selectedId, pyramidMode } = useUi();
-  const drawn = pyramidMode === 'pyramid';
+  const drawn = pyramidMode === 'overview';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
   const [menu, setMenu] = useState<{ type: 'add' | 'kind'; item: Item; depth: number; anchor: HTMLElement } | null>(null);
@@ -85,7 +85,7 @@ export function Pyramid() {
           <Icon name="plus" size={16} /> New item
         </button>
         <div className="seg seg-small seg-nowrap" role="radiogroup" aria-label="Show the pyramid as">
-          {(['nested', 'pyramid'] as const).map((m) => (
+          {(['nested', 'overview'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -94,7 +94,7 @@ export function Pyramid() {
               className={`seg-btn${pyramidMode === m ? ' is-on' : ''}`}
               onClick={() => setPyramidMode(m)}
             >
-              {m === 'nested' ? 'Nested' : 'Pyramid'}
+              {m === 'nested' ? 'Nested' : 'Overview'}
             </button>
           ))}
         </div>
@@ -108,7 +108,7 @@ export function Pyramid() {
       />
 
       {drawn && rows.length > 0 ? (
-        <Stack showFinished={showClosed} highlight={tf} />
+        <Overview showFinished={showClosed} highlight={tf} />
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">
           <button type="button" className="link" onClick={() => clearFilter('pyramid')}>
