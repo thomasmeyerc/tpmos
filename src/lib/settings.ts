@@ -1,3 +1,4 @@
+import { DATE_FORMATS, type DateFormat } from './dates';
 import type { Kind } from './types';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -42,6 +43,8 @@ export interface Settings {
   /** 1 = Monday, 0 = Sunday. */
   weekStartsOn: 0 | 1;
   clock: '24h' | '12h';
+  /** How dates are written in date fields. */
+  dateFormat: DateFormat;
 
   /** Reminders on this device (push notifications, sent on a schedule). */
   reminders: boolean;
@@ -84,6 +87,7 @@ export const DEFAULTS: Settings = {
   checkInDays: 7,
   weekStartsOn: 1,
   clock: '24h',
+  dateFormat: 'dd/mm/yyyy',
   reminders: false,
   morningAt: '07:30',
   eveningAt: '20:00',
@@ -124,6 +128,7 @@ export function readSettings(stored: unknown): Settings {
   }
   s.menuSeen = [...MENU_VIEWS];
   if (!s.menu.length) s.menu = [...DEFAULTS.menu];
+  if (!DATE_FORMATS.includes(s.dateFormat)) s.dateFormat = DEFAULTS.dateFormat;
   if (!MENU_VIEWS.includes(s.startView as MenuView) && s.startView !== 'last') s.startView = 'last';
   s.tabs = (Array.isArray(s.tabs) ? s.tabs : DEFAULTS.tabs).filter((v) => s.menu.includes(v)).slice(0, 4);
   return s;

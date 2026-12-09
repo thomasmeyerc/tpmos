@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, KindIcon } from '../components/bits';
-import { dayOf, formatTime, relativeDate, toDay } from '../lib/dates';
+import { DATE_FORMATS, dayOf, formatDay, formatTime, relativeDate, toDay } from '../lib/dates';
 import {
   DEFAULT_LEVEL_NAMES,
   MENU_VIEWS,
@@ -212,6 +212,9 @@ function BackupPanel() {
     </div>
   );
 }
+
+/** A day past the 12th, so the order of day and month shows in each example. */
+const SAMPLE_DAY = '2026-12-31';
 
 const VIEW_NAME: Record<MenuView, string> = {
   pyramid: 'Pyramid',
@@ -682,6 +685,20 @@ export function Settings() {
               { value: '12h', label: '12-hour' },
             ]}
           />
+        </Row>
+        <Row label="Date format">
+          <select
+            aria-label="Date format"
+            className="field field-inline"
+            value={s.dateFormat}
+            onChange={(e) => set({ dateFormat: e.target.value as Prefs['dateFormat'] })}
+          >
+            {DATE_FORMATS.map((f) => (
+              <option key={f} value={f}>
+                {f.toUpperCase()} ({formatDay(SAMPLE_DAY, f)})
+              </option>
+            ))}
+          </select>
         </Row>
       </Group>
 

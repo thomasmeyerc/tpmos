@@ -1,4 +1,4 @@
-import { setClock, setWeekStartsOn } from './lib/dates';
+import { setClock, setDateFormat, setWeekStartsOn } from './lib/dates';
 import { DEFAULT_LEVEL_NAMES, getSettings, subscribeSettings, type Settings } from './lib/settings';
 import { setStaleDays } from './lib/tree';
 import { KINDS, KIND_LABEL } from './lib/types';
@@ -27,6 +27,7 @@ function apply() {
   for (const k of KINDS) KIND_LABEL[k] = s.levelNames[k]?.trim() || DEFAULT_LEVEL_NAMES[k];
   setWeekStartsOn(s.weekStartsOn);
   setClock(s.clock);
+  setDateFormat(s.dateFormat);
   setStaleDays(s.checkInDays);
 }
 

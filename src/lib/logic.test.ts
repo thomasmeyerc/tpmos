@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, diffDays, nextOccurrence, today, weekStart } from './dates';
+import { addDays, addMonths, diffDays, formatDay, nextOccurrence, today, weekStart } from './dates';
 import { MemoryPersistence } from './db';
 import { EMPTY_FILTER, comparator, matches, treeFilter, type ItemFilter } from './filter';
 import { computeStats, niceMax } from './stats';
@@ -66,6 +66,14 @@ function fakeServer() {
 }
 
 describe('dates', () => {
+  it('writes a day in each date format, European by default', () => {
+    expect(formatDay('2026-12-31')).toBe('31/12/2026');
+    expect(formatDay('2026-03-05', 'dd.mm.yyyy')).toBe('05.03.2026');
+    expect(formatDay('2026-03-05', 'dd-mm-yyyy')).toBe('05-03-2026');
+    expect(formatDay('2026-03-05', 'mm/dd/yyyy')).toBe('03/05/2026');
+    expect(formatDay('2026-03-05', 'yyyy-mm-dd')).toBe('2026-03-05');
+  });
+
   it('does day arithmetic across month and year ends', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
