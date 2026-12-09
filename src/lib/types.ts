@@ -22,6 +22,12 @@ export interface Item {
   ongoing?: boolean;
   /** A task that just needs doing and deliberately stays outside the pyramid (fix the tap). */
   chore?: boolean;
+  /**
+   * Numbers that show whether an objective or initiative is working: key results on an
+   * objective, success measures on an initiative, KPIs on an ongoing item. Their values are
+   * readings in the log, so two devices can record values without overwriting each other.
+   */
+  measures?: Measure[];
   sort: number;
   createdAt: string;
   /** Client clock, ISO UTC. The newest write wins when two devices disagree. */
@@ -33,8 +39,29 @@ export interface Item {
 /**
  * 'review' entries came from the weekly review, which is gone; old ones still show in an item's log.
  * 'rating' entries came from rating ongoing items, which is gone too; old ones are kept but not shown.
+ * 'measure' entries are readings of a measure, with the measure and value as JSON in the text.
  */
-export type LogKind = 'note' | 'done' | 'review' | 'rating';
+export type LogKind = 'note' | 'done' | 'review' | 'rating' | 'measure';
+
+/**
+ * 'target': move a number from where it started to a target (revenue from 4 to 6 m kr, weight
+ * from 82 to 76 kg). 'keep': hold a number on the right side of a limit (sleep at least 7 hours).
+ */
+export type MeasureType = 'target' | 'keep';
+
+export interface Measure {
+  id: string;
+  name: string;
+  /** Shown after the number: kr, %, kg, customers. May be empty. */
+  unit: string;
+  type: MeasureType;
+  /** 'target': the value at the start, the baseline progress is counted from. Unused for 'keep'. */
+  start: number;
+  /** 'target': the value to reach. 'keep': the limit. */
+  target: number;
+  /** 'keep': stay at or above the limit, or at or below it. */
+  keep?: 'above' | 'below';
+}
 
 export interface LogEntry {
   id: string;

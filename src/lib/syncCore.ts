@@ -1,5 +1,5 @@
 import type { Store } from './store';
-import type { Item, LogEntry, Note, NoteBlock } from './types';
+import type { Item, LogEntry, Measure, Note, NoteBlock } from './types';
 
 /** The server side of sync, reduced to what the engine needs. */
 export interface Remote {
@@ -61,6 +61,8 @@ export interface ItemRow {
   ongoing: boolean;
   /** Missing on a database that has not had the chore column added yet. */
   chore?: boolean;
+  /** Missing on a database that has not had the measures column added yet. */
+  measures?: Measure[];
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -97,6 +99,7 @@ export function itemToRow(i: Item): ItemRow {
     repeat_rule: i.repeat,
     ongoing: !!i.ongoing,
     chore: !!i.chore,
+    measures: i.measures ?? [],
     sort_order: i.sort,
     created_at: i.createdAt,
     updated_at: i.updatedAt,
@@ -119,6 +122,7 @@ export function itemFromRow(r: ItemRow): Item {
     repeat: r.repeat_rule as Item['repeat'],
     ongoing: !!r.ongoing,
     chore: !!r.chore,
+    measures: Array.isArray(r.measures) ? r.measures : [],
     sort: r.sort_order,
     createdAt: iso(r.created_at),
     updatedAt: iso(r.updated_at),

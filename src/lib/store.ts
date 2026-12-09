@@ -11,7 +11,8 @@ import {
   rollForward,
   type Index,
 } from './tree';
-import { KINDS, type Day, type Item, type Kind, type LogEntry, type LogKind, type Note, type Status } from './types';
+import { canMeasure, parseReading, readingText } from './measures';
+import { KINDS, type Day, type Item, type Kind, type LogEntry, type LogKind, type Measure, type Note, type Status } from './types';
 
 export interface Snapshot {
   items: Map<string, Item>;
@@ -224,6 +225,57 @@ export class Store {
     // finished, dropped or blocked. Switching back starts it as not started.
     const patch: Partial<Item> = ongoing ? { ongoing, status: 'active', completedAt: null } : { ongoing, status: 'todo' };
     this.commit({ items: [this.touch(cur, patch)] });
+  }
+
+  /* ---------- measures ---------- */
+
+  /** Adds a measure to an objective or initiative. Returns it, or null when the item cannot carry one. */
+  addMeasure(itemId: string, input: Omit<Measure, 'id'>): Measure | null {
+    const cur = this.items.get(itemId);
+    if (!cur || !canMeasure(cur)) return null;
+    const m: Measure = { ...cleanMeasure(input), id: uuid() };
+    this.commit({ items: [this.touch(cur, { measures: [...(cur.measures ?? []), m] })] });
+    return m;
+  }
+
+  updateMeasure(itemId: string, measureId: string, patch: Partial<Omit<Measure, 'id'>>) {
+    const cur = this.items.get(itemId);
+    const list = cur?.measures ?? [];
+    if (!cur || !list.some((m) => m.id === measureId)) return;
+    const measures = list.map((m) => (m.id === measureId ? { ...cleanMeasure({ ...m, ...patch }), id: m.id } : m));
+    this.commit({ items: [this.touch(cur, { measures })] });
+  }
+
+  /** Removes a measure and the readings recorded for it. */
+  removeMeasure(itemId: string, measureId: string) {
+    const cur = this.items.get(itemId);
+    const list = cur?.measures ?? [];
+    if (!cur || !list.some((m) => m.id === measureId)) return;
+    const readings = [...this.logs.values()].filter((l) => l.itemId === itemId && parseReading(l)?.measureId === measureId);
+    this.commit({
+      items: [this.touch(cur, { measures: list.filter((m) => m.id !== measureId) })],
+      logs: readings.map((l) => ({ ...l, deleted: true, updatedAt: this.nextStamp(l.updatedAt) })),
+    });
+  }
+
+  /**
+   * Records the value a measure stands at today. Each day keeps one reading per measure, so
+   * correcting a number the same day replaces it instead of adding another.
+   */
+  recordReading(itemId: string, measureId: string, value: number): LogEntry | null {
+    const cur = this.items.get(itemId);
+    if (!cur || !Number.isFinite(value) || !(cur.measures ?? []).some((m) => m.id === measureId)) return null;
+    const stamp = this.clock().toISOString();
+    const day = dayOf(stamp);
+    const text = readingText(measureId, value);
+    const sameDay = [...this.logs.values()].find(
+      (l) => l.itemId === itemId && parseReading(l)?.measureId === measureId && dayOf(l.at) === day,
+    );
+    const log: LogEntry = sameDay
+      ? { ...sameDay, text, at: stamp, updatedAt: this.nextStamp(sameDay.updatedAt) }
+      : { id: uuid(), itemId, kind: 'measure', text, at: stamp, updatedAt: stamp, deleted: false };
+    this.commit({ logs: [log] });
+    return log;
   }
 
   /**
@@ -611,7 +663,7 @@ export class Store {
     }
     void this.persistence.put({ items, logs, notes });
     this.saveDirty();
-    this.publish(items.length > 0);
+    this.publish(items.length > 0 || logs.length > 0);
     if (!remote) this.onLocalChange?.();
   }
 
@@ -635,9 +687,9 @@ export class Store {
     };
   }
 
-  /** Typing in a note does not need the pyramid index rebuilt, so that only happens when items change. */
+  /** Typing in a note does not need the pyramid index rebuilt, so that only happens when items or logs change (logs hold the readings of measures). */
   private publish(itemsChanged = true) {
-    if (itemsChanged) this.ix = buildIndex(this.items.values());
+    if (itemsChanged) this.ix = buildIndex(this.items.values(), this.logs.values());
     this.version++;
     this.snap = this.makeSnapshot();
     for (const fn of this.listeners) fn();
@@ -663,6 +715,20 @@ export function kindBlocked(ix: Index, item: Item, kind: Kind): string | null {
   if (item.kind === 'goal' && item.parentId === null) return 'The top goal stays a goal.';
   if (kind === 'goal') return 'There is one goal, at the top of the pyramid.';
   return null;
+}
+
+/** A measure as stored: a name, a unit without stray spaces, numbers that are numbers. */
+function cleanMeasure(m: Omit<Measure, 'id'>): Omit<Measure, 'id'> {
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  const out: Omit<Measure, 'id'> = {
+    name: m.name.trim() || 'Untitled',
+    unit: m.unit.trim(),
+    type: m.type === 'keep' ? 'keep' : 'target',
+    start: num(m.start),
+    target: num(m.target),
+  };
+  if (out.type === 'keep') out.keep = m.keep === 'below' ? 'below' : 'above';
+  return out;
 }
 
 function newer<T extends { updatedAt: string }>(incoming: T, existing: T | undefined) {

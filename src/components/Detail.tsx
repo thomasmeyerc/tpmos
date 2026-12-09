@@ -33,6 +33,8 @@ import { Bar, Check, Icon, KindIcon, QuickAdd } from './bits';
 import { KindMenu } from './Menus';
 import { MovePicker } from './MovePicker';
 import { DateInput } from './DateInput';
+import { MeasuresPanel, readingLogText } from './Measures';
+import { canMeasure, measuresLabel, measuresOf } from '../lib/measures';
 
 /**
  * Text that is edited locally and saved shortly after typing stops, so a half-typed note is
@@ -227,6 +229,8 @@ export function Detail({ item }: { item: Item }) {
   const entries = logsFor(logs, item.id).filter((l) => l.kind !== 'rating' && (!habit || l.kind !== 'done'));
   const patch = (p: Partial<Item>) => store.updateItem(item.id, p);
   const below = kids.length ? ` and the ${kids.length === 1 ? 'item' : 'items'} below it` : '';
+  // An ongoing item is never finished, so its KPIs do not turn into progress.
+  const measured = !item.ongoing && measuresOf(item).length > 0;
 
   return (
     <aside className="detail" aria-label="Item details">
@@ -330,11 +334,25 @@ export function Detail({ item }: { item: Item }) {
           </div>
         )}
 
-        {!isTask && kids.length > 0 && (
+        {!isTask && measured && (
+          <div className="detail-progress detail-progress-split">
+            <span className="hint">From {measuresLabel(item).many.toLowerCase()}</span>
+            <Bar p={progress(ix, item.id)} />
+            {kids.length > 0 && progress(ix, item.id, false).total > 0 && (
+              <>
+                <span className="hint">Tasks below</span>
+                <Bar p={progress(ix, item.id, false)} />
+              </>
+            )}
+          </div>
+        )}
+        {!isTask && !measured && kids.length > 0 && (
           <div className="detail-progress">
             <Bar p={progress(ix, item.id)} />
           </div>
         )}
+
+        {canMeasure(item) && !item.ongoing && <MeasuresPanel item={item} />}
 
         {!isTask && (
         <div className="group">
@@ -361,6 +379,8 @@ export function Detail({ item }: { item: Item }) {
           </div>
         </div>
         )}
+
+        {canMeasure(item) && item.ongoing && <MeasuresPanel item={item} />}
 
         {isTask && !habit && (
           <div className="group">
@@ -473,7 +493,13 @@ export function Detail({ item }: { item: Item }) {
                       Remove
                     </button>
                   </div>
-                  <p>{l.text}</p>
+                  {l.kind === 'measure' ? (
+                    <p className="log-reading">
+                      <Icon name="gauge" size={14} /> {readingLogText(item, l)}
+                    </p>
+                  ) : (
+                    <p>{l.text}</p>
+                  )}
                 </li>
               ))}
             </ol>

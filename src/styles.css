@@ -1385,6 +1385,13 @@ input[type='date']::-webkit-date-and-time-value {
   border-left-color: var(--done);
 }
 
+.log-reading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
 .log-review {
   border-left-color: var(--now);
 }
@@ -5033,4 +5040,296 @@ body.is-dragging * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- measures: key results, measures and KPIs ---------- */
+
+.detail-progress-split {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-items: end;
+  gap: 6px 12px;
+}
+
+.detail-progress-split .hint {
+  justify-self: start;
+}
+
+.measure-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.measure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sunken);
+}
+
+.measure-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.measure-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.measure-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  text-align: right;
+}
+
+.measure-value strong {
+  font-size: calc(16px * var(--ts));
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-goal {
+  font-size: calc(12.5px * var(--ts));
+  color: var(--ink-3);
+}
+
+.measure-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+}
+
+.mbar {
+  flex: 1;
+  min-width: 0;
+}
+
+.mbar .bar-track {
+  flex: 1;
+  width: auto;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 9%, var(--sunken));
+}
+
+.measure-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.measure-actions .iconbtn {
+  width: 30px;
+  height: 30px;
+}
+
+.measure-actions .iconbtn:disabled {
+  opacity: 0.35;
+}
+
+.measure-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mtag {
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.mtag.is-met {
+  color: var(--done);
+}
+
+.mtag.is-missed {
+  color: var(--alert);
+}
+
+.mspark {
+  flex: none;
+  overflow: visible;
+}
+
+.mspark-line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.mspark-target {
+  stroke: var(--quiet);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.mspark-dot {
+  fill: var(--series);
+}
+
+.mform {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--sunken);
+}
+
+.mform .field {
+  background: var(--surface);
+}
+
+.mform label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mform label > span {
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.mform .seg {
+  background: color-mix(in srgb, var(--ink) 6%, var(--sunken));
+}
+
+.mform-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mform-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mreading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mreading .field {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+}
+
+.mchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mchip.is-met {
+  color: var(--done);
+}
+
+.mstats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mstats li {
+  display: grid;
+  grid-template-columns: minmax(120px, 240px) minmax(0, 1fr) auto 130px;
+  align-items: center;
+  gap: 14px;
+}
+
+.mstats-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(13px * var(--ts));
+  color: var(--ink-3);
+}
+
+.mstats-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mstats-pct {
+  min-width: 38px;
+  text-align: right;
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  color: var(--now-ink);
+}
+
+.mstats-pct.is-met {
+  color: var(--done);
+}
+
+@media (max-width: 760px) {
+  .mstats li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .mstats-item {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .mstats .mspark {
+    display: none;
+  }
+
+  .mstats-value {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 420px) {
+  .mform-nums {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .mform-nums label:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On a phone the row has no room to spare; the bar's percentage already follows the measures. */
+@media (max-width: 760px) {
+  .trow .mchip {
+    display: none;
+  }
 }

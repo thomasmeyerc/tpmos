@@ -29,8 +29,8 @@ export function health(it: Item, now: Day): Health {
 export type Breakdown = Record<Health, number> & { total: number };
 
 /**
- * The work below an item split by how it stands. Counts the same things as `progress`, so
- * `done` and `total` always match it: leaves only, dropped and ongoing work left out, and a
+ * The work below an item split by how it stands. Counts the same things as `progress` without
+ * measures (`progress(ix, id, false)`), so `done` and `total` always match it: leaves only, dropped and ongoing work left out, and a
  * branch marked done counted as finished whatever is left below it.
  */
 export function breakdown(ix: Index, id: string, now: Day): Breakdown {

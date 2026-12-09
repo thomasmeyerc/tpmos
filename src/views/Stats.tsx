@@ -3,7 +3,9 @@ import { Empty, Icon, KindIcon } from '../components/bits';
 import { HabitDots, StreakBadge } from '../components/HabitBits';
 import { FREQ_LABEL } from '../lib/habits';
 import { formatHour, getWeekStartsOn, today } from '../lib/dates';
-import { computeStats, niceMax, RANGE_LABEL, type Range } from '../lib/stats';
+import { computeStats, measureReview, niceMax, RANGE_LABEL, type Range } from '../lib/stats';
+import { formatValue, goalText, measuresLabel, readingsOf } from '../lib/measures';
+import { MeasureSpark } from '../components/Measures';
 import { STATUS_LABEL, type Status } from '../lib/types';
 import { ongoingItems } from '../lib/tree';
 import { openItem, useData } from '../state';
@@ -162,6 +164,9 @@ export function Stats() {
   const [range, setRange] = useState<Range>('month');
   const now = today();
   const s = useMemo(() => computeStats(ix, logs.values(), range, now), [ix, logs, range, now]);
+  const review = useMemo(() => measureReview(ix), [ix]);
+  const targets = review.filter((r) => r.measure.type === 'target');
+  const limits = review.filter((r) => r.measure.type === 'keep');
 
   const ongoing = useMemo(() => ongoingItems(ix), [ix]);
   const delta = s.done - s.donePrev;
@@ -352,6 +357,48 @@ export function Stats() {
           <p className="chart-empty">There are no branches below this level to compare.</p>
         )}
       </ChartCard>
+
+      {review.length > 0 && (
+        <ChartCard
+          title="Key results and measures"
+          note={[
+            targets.length
+              ? `${Math.round((targets.reduce((t, r) => t + r.progress, 0) / targets.length) * 100)}% of the way on average across ${targets.length} ${targets.length === 1 ? 'target' : 'targets'}.`
+              : '',
+            limits.length ? `${limits.filter((r) => r.met).length} of ${limits.length} ${limits.length === 1 ? 'limit' : 'limits'} kept.` : '',
+            'Furthest behind first.',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          columns={['Measure', 'Value']}
+          table={review.map((r) => [`${r.item.title}: ${r.measure.name}`, `${formatValue(r.value, r.measure.unit)} (${goalText(r.measure).toLowerCase()})`])}
+        >
+          <ul className="mstats">
+            {review.map((r) => (
+              <li key={r.measure.id}>
+                <button type="button" className="rank-name" onClick={() => openItem(r.item.id)} title={`Open ${r.item.title}`}>
+                  <KindIcon kind={r.item.kind} size={16} />
+                  <span>{r.measure.name}</span>
+                </button>
+                <span className="mstats-item" title={measuresLabel(r.item).many}>
+                  {r.item.title}
+                </span>
+                <MeasureSpark m={r.measure} readings={readingsOf(logs.values(), r.measure.id)} />
+                <span className="mstats-value">
+                  <strong>{formatValue(r.value, r.measure.unit)}</strong>
+                  {r.measure.type === 'target' ? (
+                    <span className={`mstats-pct${r.progress >= 1 ? ' is-met' : ''}`}>{Math.round(r.progress * 100)}%</span>
+                  ) : (
+                    <span className={`mtag ${r.met === null ? '' : r.met ? 'is-met' : 'is-missed'}`}>
+                      {r.met === null ? 'No value' : r.met ? 'Kept' : 'Not kept'}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </ChartCard>
+      )}
 
       <div className="chart-pair">
         <ChartCard

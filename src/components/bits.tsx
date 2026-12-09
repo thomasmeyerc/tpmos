@@ -69,6 +69,7 @@ const PATHS: Record<string, ReactNode> = {
   indent: <path d="M10 7h10M10 12h10M10 17h10M4 9.5l2.5 2.5L4 14.5" />,
   outdent: <path d="M10 7h10M10 12h10M10 17h10M6.5 9.5 4 12l2.5 2.5" />,
   stats: <path d="M5 20v-8M12 20V5M19 20v-5M3.5 20h17" />,
+  gauge: <path d="M4.2 17.5a8.5 8.5 0 1 1 15.6 0M12 13.5l3.6-4.2M12 13.5h.01" />,
   inbox: <path d="M4 13 6.5 5h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5Zm0 0h4.5a3.5 3.5 0 0 0 7 0H20" />,
   settings: (
     <>
@@ -185,17 +186,23 @@ export function Check({ item }: { item: Item }) {
   );
 }
 
+/**
+ * Progress as a bar. Counted tasks read as done of total; when measures are part of it (a share
+ * rather than a count) it reads as a percentage.
+ */
 export function Bar({ p, compact = false }: { p: Progress; compact?: boolean }) {
   if (p.total === 0) return null;
   const pct = Math.round((p.done / p.total) * 100);
+  const counted = !p.measured && Number.isInteger(p.done);
   return (
-    <span className={`bar${compact ? ' bar-compact' : ''}${pct === 100 ? ' is-full' : ''}`} title={`${pct}% done`}>
+    <span
+      className={`bar${compact ? ' bar-compact' : ''}${pct === 100 ? ' is-full' : ''}${p.measured ? ' is-measured' : ''}`}
+      title={p.measured ? `${pct}% of the way, from its measures` : `${pct}% done`}
+    >
       <span className="bar-track">
         <span className="bar-fill" style={{ width: `${pct}%` }} />
       </span>
-      <span className="bar-label">
-        {p.done}/{p.total}
-      </span>
+      <span className="bar-label">{counted ? `${p.done}/${p.total}` : `${pct}%`}</span>
     </span>
   );
 }

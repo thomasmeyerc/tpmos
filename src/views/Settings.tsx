@@ -97,7 +97,7 @@ function SyncPanel() {
       <p className={sync.phase === 'error' ? 'warn' : undefined}>{status}</p>
       {sync.needsDbUpdate && (
         <p className="warn">
-          The sync database needs a small update before chores sync between devices. Everything else still syncs. Open
+          The sync database needs a small update before chores and measures sync between devices. Everything else still syncs. Open
           the SQL editor in Supabase and run supabase/schema.sql from the app's code again; it is safe to run twice.
         </p>
       )}

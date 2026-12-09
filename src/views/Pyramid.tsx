@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Bar, Check, DateChip, Empty, Icon, KindIcon, OngoingChip, QuickAdd, StatusTag } from '../components/bits';
 import { AddMenu, KindMenu } from '../components/Menus';
 import { NewItemDialog } from '../components/NewItemDialog';
+import { MeasureChip } from '../components/Measures';
 import { dateRange } from '../lib/dates';
 import { isOpen, pathOf, progress, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
@@ -196,6 +197,7 @@ export function Pyramid() {
                     ) : (
                       settings.showDates && dates && <span className="chip chip-plain">{dates}</span>
                     )}
+                    {!isTask && <MeasureChip item={item} />}
                     {!isTask && settings.showProgress && <Bar p={progress(ix, item.id)} compact />}
                   </span>
                   {!isTask && (

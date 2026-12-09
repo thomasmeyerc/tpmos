@@ -1,13 +1,16 @@
 import { addDays, diffDays, nextOccurrence } from './dates';
-import type { Day, Item, Kind } from './types';
+import { latestReadings, measureScore, type Reading } from './measures';
+import type { Day, Item, Kind, LogEntry } from './types';
 
 /** Live (not deleted) items, indexed for tree walks. Rebuilt whenever data changes. */
 export interface Index {
   byId: Map<string, Item>;
   children: Map<string | null, Item[]>;
+  /** The latest reading of every measure, so progress can count measures without the log. */
+  latest: Map<string, Reading>;
 }
 
-export function buildIndex(items: Iterable<Item>): Index {
+export function buildIndex(items: Iterable<Item>, logs: Iterable<LogEntry> = []): Index {
   const byId = new Map<string, Item>();
   for (const it of items) if (!it.deleted) byId.set(it.id, it);
   const children = new Map<string | null, Item[]>();
@@ -22,7 +25,7 @@ export function buildIndex(items: Iterable<Item>): Index {
   for (const list of children.values()) {
     list.sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
   }
-  return { byId, children };
+  return { byId, children, latest: latestReadings(logs) };
 }
 
 const NONE: Item[] = [];
@@ -90,29 +93,52 @@ export function isOpen(item: Item): boolean {
 export interface Progress {
   done: number;
   total: number;
+  /** The item's own measures decide its progress: done is a share of total (1), not a count. */
+  measured?: boolean;
+}
+
+/** The share of an item's measures reached, when it has measures and is not ongoing. */
+function ownScore(ix: Index, item: Item): number | null {
+  return item.ongoing ? null : measureScore(item, ix.latest);
+}
+
+/** Leaf items below an item that count towards progress. */
+function countedLeaves(ix: Index, id: string): number {
+  return descendants(ix, id).filter((d) => d.status !== 'dropped' && !d.ongoing && childrenOf(ix, d.id).length === 0).length;
 }
 
 /**
  * Progress rolls up from the leaves: the share of leaf items below this one that are done.
  * Dropped work is left out of the count entirely.
+ *
+ * Measures come first, as in OKRs: an item with key results (or measures) is as far along as its
+ * measures are, whatever its tasks say. Higher up, such an item weighs as much as the tasks below
+ * it (at least one), filled by its measures. Pass `useMeasures = false` for the tasks alone.
  */
-export function progress(ix: Index, id: string): Progress {
+export function progress(ix: Index, id: string, useMeasures = true): Progress {
+  const self = ix.byId.get(id);
+  const own = useMeasures && self ? ownScore(ix, self) : null;
+  if (own !== null) return { done: own, total: 1, measured: true };
   let done = 0;
   let total = 0;
   const walk = (pid: string, guard: number) => {
     if (guard > 64) return;
     for (const c of childrenOf(ix, pid)) {
       if (c.status === 'dropped') continue;
-      if (childrenOf(ix, c.id).length === 0) {
+      const leaf = childrenOf(ix, c.id).length === 0;
+      const score = useMeasures && c.status !== 'done' ? ownScore(ix, c) : null;
+      if (score !== null) {
+        const w = Math.max(countedLeaves(ix, c.id), 1);
+        total += w;
+        done += w * score;
+      } else if (leaf) {
         // Ongoing work never finishes, so it is rated instead of counted.
         if (c.ongoing) continue;
         total++;
         if (c.status === 'done') done++;
       } else if (c.status === 'done') {
         // A branch marked done counts as finished even if loose ends remain below it.
-        const below = descendants(ix, c.id).filter(
-          (d) => d.status !== 'dropped' && !d.ongoing && childrenOf(ix, d.id).length === 0,
-        ).length;
+        const below = countedLeaves(ix, c.id);
         total += Math.max(below, 1);
         done += Math.max(below, 1);
       } else {
