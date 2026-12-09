@@ -111,6 +111,7 @@ export function FilterBar({
   if (f.checkIn) active.push({ label: 'Needs a check-in', clear: () => set({ checkIn: false }) });
   if (f.repeating) active.push({ label: 'Repeating', clear: () => set({ repeating: false }) });
   if (f.withNotes) active.push({ label: 'Has notes', clear: () => set({ withNotes: false }) });
+  if (f.measured) active.push({ label: 'Has measures', clear: () => set({ measured: false }) });
 
   return (
     <div className="fbar">
@@ -244,6 +245,9 @@ export function FilterBar({
                 </Chip>
                 <Chip on={f.withNotes} onClick={() => set({ withNotes: !f.withNotes })}>
                   <Icon name="notes" size={14} /> Has notes
+                </Chip>
+                <Chip on={!!f.measured} onClick={() => set({ measured: !f.measured })}>
+                  <Icon name="gauge" size={14} /> Has measures
                 </Chip>
               </fieldset>
             )}

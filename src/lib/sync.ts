@@ -85,6 +85,16 @@ async function pushTable(table: string, rows: object[]) {
   }
 }
 
+/** Item columns added after the first version. A database that has not been updated lacks them. */
+const LATE_COLUMNS = ['chore', 'measures'] as const;
+type LateColumn = (typeof LATE_COLUMNS)[number];
+
+/** Shows the database update notice in Settings while anything waits for it. */
+function refreshDbNotice() {
+  const waiting = !!store && (LATE_COLUMNS.some((c) => store!.meta[`${c}-unsynced`]) || !!store.meta['readings-unsynced']);
+  if (waiting !== state.needsDbUpdate) set({ needsDbUpdate: waiting });
+}
+
 const remote: Remote = {
   async pullItems(cursor) {
     const r = await pullTable<ItemRow>('items', cursor);
@@ -99,23 +109,40 @@ const remote: Remote = {
     return { rows: r.rows.map(noteFromRow), cursor: r.cursor };
   },
   async pushItems(rows) {
-    const full = rows.map(itemToRow);
-    try {
-      await pushTable('items', full);
-      // The column is there (again): chores marked meanwhile have now been sent in full.
-      if (state.needsDbUpdate) set({ needsDbUpdate: false });
-      if (store?.meta['chore-unsynced']) store.setMeta('chore-unsynced', false);
-    } catch (e) {
-      // A database set up before chores existed has no chore column. Keep syncing everything
-      // else, and ask for the database update in Settings.
-      const message = String((e as { message?: string })?.message ?? e);
-      if (!/chore/i.test(message)) throw e;
-      set({ needsDbUpdate: true });
-      store?.setMeta('chore-unsynced', true);
-      await pushTable('items', full.map(({ chore: _, ...rest }) => rest));
+    let full: Record<string, unknown>[] = rows.map((r) => ({ ...itemToRow(r) }));
+    const missing = new Set<LateColumn>();
+    for (;;) {
+      try {
+        await pushTable('items', full);
+        break;
+      } catch (e) {
+        // A database set up before chores or measures existed lacks their column. Keep syncing
+        // everything else, and ask for the database update in Settings.
+        const message = String((e as { message?: string })?.message ?? e);
+        const col = LATE_COLUMNS.find((c) => !missing.has(c) && new RegExp(c, 'i').test(message));
+        if (!col) throw e;
+        missing.add(col);
+        full = full.map(({ [col]: _, ...rest }) => rest);
+      }
     }
+    // A column that is there (again) means what was marked meanwhile has now been sent in full.
+    for (const c of LATE_COLUMNS) store?.setMeta(`${c}-unsynced`, missing.has(c));
+    refreshDbNotice();
   },
-  pushLogs: (rows) => pushTable('log_entries', rows.map(logToRow)),
+  async pushLogs(rows) {
+    const full = rows.map(logToRow);
+    try {
+      await pushTable('log_entries', full);
+      store?.setMeta('readings-unsynced', false);
+    } catch (e) {
+      // A database set up before measures existed refuses readings. Send the rest.
+      const message = String((e as { message?: string })?.message ?? e);
+      if (!/log_entries_kind_check/i.test(message)) throw e;
+      store?.setMeta('readings-unsynced', true);
+      await pushTable('log_entries', full.filter((r) => r.kind !== 'measure'));
+    }
+    refreshDbNotice();
+  },
   pushNotes: (rows) => pushTable('notes', rows.map(noteToRow)),
 };
 
@@ -131,10 +158,16 @@ export async function syncNow(): Promise<void> {
   }
   running = true;
   set({ phase: 'syncing', error: null });
-  // Chores marked while the database had no chore column are sent again on every sync until
-  // it has one, even when nothing else changed, so they arrive as soon as the update is run.
+  // What was marked while the database lacked a column for it is sent again on every sync until
+  // it has one, even when nothing else changed, so it arrives as soon as the update is run.
   if (store.meta['chore-unsynced']) {
     for (const it of store.items.values()) if (it.chore) store.dirtyItems.add(it.id);
+  }
+  if (store.meta['measures-unsynced']) {
+    for (const it of store.items.values()) if (it.measures?.length) store.dirtyItems.add(it.id);
+  }
+  if (store.meta['readings-unsynced']) {
+    for (const l of store.logs.values()) if (l.kind === 'measure') store.dirtyLogs.add(l.id);
   }
   try {
     await syncOnce(store, remote);

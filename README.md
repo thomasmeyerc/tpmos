@@ -27,12 +27,12 @@ npm run e2e        # browser tests on a desktop and an iPhone-sized screen
 How the safety net works:
 
 - Unit tests (`src/lib/*.test.ts`) cover the rules: the pyramid and its levels, To do, chores
-  and habits, streaks, the stacked layout, stats, sync conflicts, notes editing, restoring. They run on a fake clock, so they do not
+  and habits, streaks, measures and how they set progress, the stacked layout, stats, sync conflicts, notes editing, restoring. They run on a fake clock, so they do not
   depend on today's date or the time zone.
 - Browser tests (`tests/e2e/`) load the sample data from `scripts/preview-seed.js` and open
   every screen on both screen sizes. They fail on any console error and on anything wider
   than the phone screen, and they walk the main flows: add and tick a chore, tick and undo a
-  habit, record an earlier habit day, the stacked pyramid, make an item from a note, restore
+  habit, record an earlier habit day, add a key result and record a value, the stacked pyramid, make an item from a note, restore
   something deleted, the phone's More menu.
 - GitHub Actions runs all of it on every pull request and on `main`
   (`.github/workflows/ci.yml`). A failing test report is uploaded to the run.

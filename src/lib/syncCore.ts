@@ -1,5 +1,5 @@
 import type { Store } from './store';
-import type { Item, LogEntry, Note, NoteBlock } from './types';
+import type { Item, LogEntry, Measure, Note, NoteBlock } from './types';
 
 /** The server side of sync, reduced to what the engine needs. */
 export interface Remote {
@@ -63,6 +63,8 @@ export interface ItemRow {
   rated_at: string | null;
   /** Missing on a database that has not had the chore column added yet. */
   chore?: boolean;
+  /** Missing on a database that has not had the measures column added yet. */
+  measures?: Measure[];
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -101,6 +103,7 @@ export function itemToRow(i: Item): ItemRow {
     rating: i.rating ?? null,
     rated_at: i.ratedAt ?? null,
     chore: !!i.chore,
+    measures: i.measures ?? [],
     sort_order: i.sort,
     created_at: i.createdAt,
     updated_at: i.updatedAt,
@@ -125,6 +128,7 @@ export function itemFromRow(r: ItemRow): Item {
     rating: r.rating ?? null,
     ratedAt: r.rated_at ? iso(r.rated_at) : null,
     chore: !!r.chore,
+    measures: Array.isArray(r.measures) ? r.measures : [],
     sort: r.sort_order,
     createdAt: iso(r.created_at),
     updatedAt: iso(r.updated_at),

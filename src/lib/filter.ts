@@ -1,4 +1,5 @@
 import { addDays, endOfMonth } from './dates';
+import { measuresOf } from './measures';
 import { isOpen, needsCheckIn, pathOf, progress, type Index } from './tree';
 import { RANK, type Day, type Item, type Kind, type Status } from './types';
 
@@ -31,6 +32,8 @@ export interface ItemFilter {
   checkIn: boolean;
   repeating: boolean;
   withNotes: boolean;
+  /** Only items with key results, measures or KPIs. Missing in filters saved before measures. */
+  measured?: boolean;
   sort: SortKey;
   /** Reverse the sort. */
   desc: boolean;
@@ -45,6 +48,7 @@ export const EMPTY_FILTER: ItemFilter = {
   checkIn: false,
   repeating: false,
   withNotes: false,
+  measured: false,
   sort: 'manual',
   desc: false,
 };
@@ -58,7 +62,8 @@ export function activeCount(f: ItemFilter): number {
     (f.ratings.length ? 1 : 0) +
     Number(f.checkIn) +
     Number(f.repeating) +
-    Number(f.withNotes)
+    Number(f.withNotes) +
+    Number(!!f.measured)
   );
 }
 
@@ -104,6 +109,7 @@ export function matches(i: Item, f: ItemFilter, now: Day): boolean {
   if (f.checkIn && !(i.ongoing && needsCheckIn(i, now))) return false;
   if (f.repeating && !i.repeat) return false;
   if (f.withNotes && !i.notes.trim()) return false;
+  if (f.measured && !measuresOf(i).length) return false;
   return true;
 }
 

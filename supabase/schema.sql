@@ -71,9 +71,11 @@ alter table public.items add column if not exists ongoing boolean not null defau
 alter table public.items add column if not exists rating smallint check (rating between 1 and 5);
 alter table public.items add column if not exists rated_at timestamptz;
 alter table public.items add column if not exists chore boolean not null default false;
+-- Key results, measures and KPIs: their definitions. Their values are 'measure' log entries.
+alter table public.items add column if not exists measures jsonb not null default '[]'::jsonb;
 alter table public.log_entries drop constraint if exists log_entries_kind_check;
 alter table public.log_entries add constraint log_entries_kind_check
-  check (kind in ('note', 'done', 'review', 'rating'));
+  check (kind in ('note', 'done', 'review', 'rating', 'measure'));
 
 create index if not exists items_sync_idx on public.items (user_id, server_at);
 create index if not exists log_entries_sync_idx on public.log_entries (user_id, server_at);

@@ -1,7 +1,8 @@
 import { addDays, addMonths, dayOf, diffDays, fromDay, shortDate, toDay, weekdayShort } from './dates';
-import { habitItems, childrenOf, isChore, isHabit, isOpen, isUnder, parentOf, progress, roots, type Index, type Progress } from './tree';
+import { habitItems, childrenOf, isChore, isHabit, isOpen, isUnder, parentOf, pathOf, progress, roots, type Index, type Progress } from './tree';
 import { habitStats, type HabitStats } from './habits';
-import type { Day, Item, LogEntry, Status } from './types';
+import { currentValue, isMet, measureProgress, measuresOf } from './measures';
+import { RANK, type Day, type Item, type LogEntry, type Measure, type Status } from './types';
 
 export type Range = 'week' | 'month' | 'quarter' | 'year';
 
@@ -267,6 +268,45 @@ export function computeStats(
     habits,
     habitKept,
   };
+}
+
+export interface MeasureStat {
+  item: Item;
+  measure: Measure;
+  value: number | null;
+  /** 0 to 1: the way from baseline to target, or 1 for a limit kept. */
+  progress: number;
+  /** Reached or kept; null for a limit without a value yet. */
+  met: boolean | null;
+  /** When the last value was recorded, or null. */
+  at: string | null;
+}
+
+/**
+ * Every measure in the pyramid that still matters: on items that are not finished, dropped or
+ * under something dropped. Furthest behind first, so a review starts where help is needed.
+ */
+export function measureReview(ix: Index): MeasureStat[] {
+  const out: MeasureStat[] = [];
+  for (const item of ix.byId.values()) {
+    if (!isOpen(item) && !item.ongoing) continue;
+    if (pathOf(ix, item.id).some((p) => p.status === 'dropped')) continue;
+    for (const measure of measuresOf(item)) {
+      const reading = ix.latest.get(measure.id);
+      const value = currentValue(measure, ix.latest);
+      out.push({
+        item,
+        measure,
+        value,
+        progress: measureProgress(measure, value),
+        met: isMet(measure, reading || measure.type === 'target' ? value : null),
+        at: reading?.at ?? null,
+      });
+    }
+  }
+  return out.sort(
+    (a, b) => a.progress - b.progress || RANK[a.item.kind] - RANK[b.item.kind] || a.item.sort - b.item.sort || a.measure.name.localeCompare(b.measure.name),
+  );
 }
 
 /** A round number at or above `v` that splits evenly in two, for the top of a chart's axis. */

@@ -10,14 +10,14 @@ async () => {
   mk('a1', 'g1', 'objective', 'Health', { status: 'active' });
   mk('a2', 'g1', 'objective', 'Wealth', { status: 'active' });
   mk('a3', 'g1', 'objective', 'Happiness', { status: 'todo' });
-  mk('h1', 'a1', 'objective', 'Run a half marathon in May', { status: 'active', start: day(-40), end: day(160) });
+  mk('h1', 'a1', 'objective', 'Run a half marathon in May', { status: 'active', start: day(-40), end: day(160), measures: [{ id: 'm-h1', name: 'Longest run', unit: 'km', type: 'target', start: 8, target: 21 }] });
   mk('h1t1', 'h1', 'task', 'Long run, 12 km', { planned: day(0), repeat: 'weekly' });
   mk('h1t2', 'h1', 'task', 'Book physio check', { end: day(-2) });
   mk('w1', 'a2', 'objective', 'Career development', { status: 'active' });
   mk('w1t1', 'w1', 'task', 'Finish the negotiation course', { status: 'dropped' });
   mk('w2', 'a2', 'objective', 'Job search', { status: 'todo' });
   mk('w3', 'a2', 'objective', 'Current job', { status: 'active', start: day(-60), end: day(300) });
-  mk('o1', 'w3', 'initiative', 'Raise customer satisfaction to 90%', { status: 'active', start: day(-45), end: day(120) });
+  mk('o1', 'w3', 'initiative', 'Raise customer satisfaction to 90%', { status: 'active', start: day(-45), end: day(120), measures: [{ id: 'm-o1', name: 'Customer satisfaction', unit: '%', type: 'target', start: 78, target: 90 }, { id: 'm-o1b', name: 'Survey response rate', unit: '%', type: 'keep', start: 0, target: 30, keep: 'above' }] });
   mk('i1', 'o1', 'initiative', 'Customer feedback survey', { status: 'active', start: day(-45), end: day(20) });
   mk('i1t1', 'i1', 'task', 'Analyse the October survey answers', { status: 'done', completedAt: iso(0) });
   mk('i1t2', 'i1', 'task', 'Send the survey summary to the team', { planned: day(0), status: 'active' });
@@ -26,7 +26,7 @@ async () => {
   mk('i2', 'o1', 'initiative', 'Roll out the new help centre', { status: 'todo', start: day(15), end: day(110) });
   mk('i2t1', 'i2', 'task', 'Collect the current help articles', { planned: day(5) });
   mk('i2t2', 'i2', 'task', 'Draft the new article structure', {});
-  mk('o2', 'w3', 'initiative', 'Make monthly reporting take one hour instead of one day', { status: 'blocked', start: day(-10), end: day(75) });
+  mk('o2', 'w3', 'initiative', 'Make monthly reporting take one hour instead of one day', { status: 'blocked', start: day(-10), end: day(75), measures: [{ id: 'm-o2', name: 'Hours per monthly report', unit: 'hours', type: 'target', start: 8, target: 1 }] });
   mk('i3', 'o2', 'initiative', 'Automate the KPI extract', { status: 'blocked', start: day(-10), end: day(40) });
   mk('i3t1', 'i3', 'task', 'Get read access to the data warehouse', { status: 'blocked', end: day(1) });
   mk('i3t2', 'i3', 'task', 'Weekly status mail to the team', { planned: day(0), repeat: 'weekly' });
@@ -35,10 +35,10 @@ async () => {
   mk('o3t2', 'o3', 'task', 'Hand over the weekly report', { status: 'done', completedAt: iso(-6) });
   mk('x1', null, 'task', 'Renew passport', { planned: day(0) });
   // More habits, and an ongoing initiative rated over the last weeks.
-  mk('h2', 'a1', 'objective', 'Lose weight', { status: 'active' });
+  mk('h2', 'a1', 'objective', 'Lose weight', { status: 'active', measures: [{ id: 'm-h2', name: 'Weight', unit: 'kg', type: 'target', start: 84, target: 78 }] });
   mk('h2o1', 'h2', 'task', "Don't snack on weekdays", { repeat: 'weekdays', planned: day(0) });
   mk('h2o2', 'h2', 'task', 'Walk 8,000 steps a day', { repeat: 'daily', planned: day(2) });
-  mk('w3o1', 'w3', 'initiative', 'Answer customers within one working day', { ongoing: true, status: 'active', rating: 5, ratedAt: iso(-1) });
+  mk('w3o1', 'w3', 'initiative', 'Answer customers within one working day', { ongoing: true, status: 'active', rating: 5, ratedAt: iso(-1), measures: [{ id: 'm-w3o1', name: 'Average reply time', unit: 'hours', type: 'keep', start: 0, target: 8, keep: 'below' }] });
   mk('a3o1', 'a3', 'task', 'Phone a friend every week', { repeat: 'weekly', planned: day(1) });
   // A few weeks of finished work at varied days and hours, so the statistics have something to show.
   const parents = ['i1', 'i1', 'i1', 'o3', 'i3', 'h1', 'w1'];
@@ -56,6 +56,14 @@ async () => {
     values.forEach((v, k) => {
       const at = iso(-(values.length - k) * 7 + 5);
       logs.push({ id: `r-${itemId}-${k}`, itemId, kind: 'rating', text: String(v), at, updatedAt: at, deleted: false });
+    });
+  }
+  // Values recorded for the measures over the last weeks, oldest first.
+  const readings = { 'm-h1': ['h1', [8, 10, 12, 14]], 'm-o1': ['o1', [78, 81, 83, 84]], 'm-o1b': ['o1', [24, 31]], 'm-o2': ['o2', [8]], 'm-h2': ['h2', [84, 83.1, 82.4]], 'm-w3o1': ['w3o1', [6, 9.5, 7, 5]] };
+  for (const [m, [itemId, values]] of Object.entries(readings)) {
+    values.forEach((v, k) => {
+      const at = iso(-(values.length - k) * 7 + 3);
+      logs.push({ id: `v-${m}-${k}`, itemId, kind: 'measure', text: JSON.stringify({ m, v }), at, updatedAt: at, deleted: false });
     });
   }
   // Chores outside the pyramid, and habits with a few weeks of ticks.

@@ -56,7 +56,7 @@ export default defineConfig({
       exclude: ['src/lib/**/*.test.ts'],
       reporter: ['text-summary', 'text', 'html'],
       // A floor, not a target: raise it when coverage goes up, never lower it.
-      thresholds: { statements: 77, branches: 71, functions: 74, lines: 80 },
+      thresholds: { statements: 79, branches: 75, functions: 77, lines: 81 },
     },
   },
 });

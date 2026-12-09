@@ -83,7 +83,8 @@ export function layoutStack(ix: Index, goal: Item, showFinished: boolean): Stack
       lastRow: row,
       f0,
       f1: f0 + share,
-      done: leaf ? (i.status === 'done' ? 1 : 0) : p.total ? p.done / p.total : 0,
+      // Something with nothing below it is done or not, unless its measures say how far it is.
+      done: leaf && (!p.measured || i.status === 'done') ? (i.status === 'done' ? 1 : 0) : p.total ? p.done / p.total : 0,
       total: leaf ? 1 : p.total,
     });
     let x = f0;

@@ -207,8 +207,8 @@ export function About() {
           matters and leave the rest open.
         </p>
         <p>
-          Progress is counted, not estimated: the bar on an item shows how many of the tasks below it are done. Work
-          you mark as dropped leaves the count, so dropping something is an honest way to make progress. A task has
+          Progress is counted, not estimated: the bar on an item shows how many of the tasks below it are done, unless
+          the item has measures (below), which then decide it. Work you mark as dropped leaves the count, so dropping something is an honest way to make progress. A task has
           two dates with different jobs: the day you plan to work on it and the day it is due. When either one is
           today or has passed, the task counts in the number on To do and moves to the top of the list; a due day
           that has passed shows in red.
@@ -235,6 +235,57 @@ export function About() {
         <p>
           They carry the loop mark and the colour of their rating everywhere. A rating fades after a week (you can
           change this in Settings) as a nudge to check in; Habits lets you rate them in one tap.
+        </p>
+      </section>
+
+      <section className="section">
+        <h2 className="about-h">
+          <Icon name="gauge" size={22} /> Key results, measures and KPIs
+        </h2>
+        <p>
+          Ticking off tasks shows you are busy; a number shows it is working. Add numbers in an item's details, named
+          after the framework that fits its level:
+        </p>
+        <dl className="levels">
+          <div className="level">
+            <dt>
+              <KindIcon kind="objective" size={20} /> Key results
+            </dt>
+            <dd>
+              On an objective, as in OKRs: two to four numbers that say the objective is reached.
+              <span className="level-example">For example: Monthly revenue from 4 to 6 m kr</span>
+            </dd>
+          </div>
+          <div className="level">
+            <dt>
+              <KindIcon kind="initiative" size={20} /> Measures
+            </dt>
+            <dd>
+              On an initiative: the result the project should produce, not the work it takes.
+              <span className="level-example">For example: Suppliers compared from 0 to 5</span>
+            </dd>
+          </div>
+          <div className="level">
+            <dt>
+              <Icon name="ongoing" size={20} /> KPIs
+            </dt>
+            <dd>
+              On an ongoing item: numbers to keep healthy while it runs, often a limit to stay within.
+              <span className="level-example">For example: Reply time at most 8 hours</span>
+            </dd>
+          </div>
+        </dl>
+        <p>
+          A measure either reaches a target, counted as the share of the way from where it started (up or down, so
+          losing weight works too), or stays within a limit (at least or at most), which is kept or not. Record a new
+          value with Update; each value goes in the log, and the line beside the measure shows where it is heading.
+        </p>
+        <p>
+          On an objective or initiative with measures, the progress bar follows the measures instead of the tasks, and
+          the tasks below it are shown on their own line in its details. Higher up it weighs as much as the tasks below
+          it. In the Nested list the gauge shows how many are met, Filter can show only items with measures, and
+          Statistics lists all of them, furthest behind first. The goal at the top and tasks have no measures: the goal
+          is measured by everything below it, and a task is simply done or not.
         </p>
       </section>
     </div>

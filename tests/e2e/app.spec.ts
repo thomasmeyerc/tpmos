@@ -24,7 +24,7 @@ test.describe('every screen', () => {
 
 test.describe('item panel', () => {
   // One of each kind from the sample data: two habits, a chore, a goal task, a dated goal task.
-  for (const title of ['Stretch for 10 minutes', "Don't snack on weekdays", 'Fix the dripping kitchen tap', 'Send the survey summary to the team', 'Book physio check']) {
+  for (const title of ['Stretch for 10 minutes', "Don't snack on weekdays", 'Fix the dripping kitchen tap', 'Send the survey summary to the team', 'Book physio check', 'Raise customer satisfaction to 90%', 'Answer customers within one working day']) {
     test(`${title} opens without sliding sideways`, async ({ page }) => {
       const errors = watchErrors(page);
       await openWithSample(page);
@@ -700,6 +700,75 @@ test.describe('Klar design', () => {
     const one = (await title.boundingBox())!.height;
     await title.fill('A very long title for the weekly sync with the customer team and everyone else');
     expect((await title.boundingBox())!.height).toBeGreaterThan(one * 1.5);
+    await expectNoSidewaysScroll(page);
+  });
+});
+
+test.describe('measures', () => {
+  test('add a key result to an objective, record a value, and see progress follow it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openWithSample(page);
+    await page.getByRole('button', { name: /^Search/ }).filter({ visible: true }).first().click();
+    await page.keyboard.type('Job search');
+    await page.getByRole('option', { name: /Job search/ }).first().click();
+    const detail = page.locator('.detail');
+    await expect(detail.locator('.group-label', { hasText: 'Key results' })).toBeVisible();
+    await detail.getByRole('button', { name: 'Add a key result' }).click();
+    const form = detail.getByRole('form', { name: /New key result/ });
+    await form.getByLabel('Name').fill('Interviews');
+    await form.getByLabel('Starts at').fill('0');
+    await form.getByLabel('Target').fill('4');
+    await form.getByLabel('Unit').fill('interviews');
+    await expectNoSidewaysScroll(page);
+    await form.getByRole('button', { name: 'Add' }).click();
+    const row = detail.locator('.measure', { hasText: 'Interviews' });
+    await expect(row).toContainText('From 0 to 4 interviews');
+    await expect(row.locator('.bar-label')).toHaveText('0%');
+    await row.getByRole('button', { name: 'Update' }).click();
+    await row.getByLabel('New value for Interviews').fill('1');
+    await row.getByLabel('New value for Interviews').press('Enter');
+    await expect(row.locator('.bar-label')).toHaveText('25%');
+    await expect(row.locator('strong')).toHaveText('1 interviews');
+    // The item's own progress follows its key results, and the reading shows in the log.
+    await expect(detail.locator('.detail-progress .bar-label').first()).toHaveText('25%');
+    await expect(detail.locator('.log-reading', { hasText: 'Interviews: 1 interviews' })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('a limit is kept or not, and Statistics lists every measure', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openWithSample(page);
+    await page.getByRole('button', { name: /^Search/ }).filter({ visible: true }).first().click();
+    await page.keyboard.type('Answer customers');
+    await page.getByRole('option', { name: /Answer customers/ }).first().click();
+    const detail = page.locator('.detail');
+    await expect(detail.locator('.group-label', { hasText: 'KPIs' })).toBeVisible();
+    const kpi = detail.locator('.measure', { hasText: 'Average reply time' });
+    await expect(kpi.locator('.mtag')).toHaveText('Kept');
+    await kpi.getByRole('button', { name: 'Update' }).click();
+    await kpi.getByLabel('New value for Average reply time').fill('9,5');
+    await kpi.getByRole('button', { name: 'Save' }).click();
+    await expect(kpi.locator('.mtag')).toHaveText('Not kept');
+    await page.locator('.detail-close, .detail-back').filter({ visible: true }).first().click();
+    await goTo(page, 'Statistics');
+    const card = page.locator('.chart', { hasText: 'Key results and measures' });
+    await expect(card).toBeVisible();
+    await expect(card.locator('.mstats li')).toHaveCount(6);
+    await expect(card.locator('.mstats li', { hasText: 'Average reply time' }).locator('.mtag')).toHaveText('Not kept');
+    await expectNoSidewaysScroll(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('the nested list shows how many measures are reached, and Filter finds items with measures', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByRole('button', { name: /^Filter/ }).filter({ visible: true }).first().click();
+    await page.getByRole('button', { name: /Has measures/ }).click();
+    await page.keyboard.press('Escape');
+    const rows = page.locator('.trow:not(.is-context)');
+    await expect(rows).toHaveCount(5);
+    await expect(page.locator('.trow', { hasText: 'Lose weight' }).locator('.mchip')).toHaveText('0/1');
     await expectNoSidewaysScroll(page);
   });
 });
