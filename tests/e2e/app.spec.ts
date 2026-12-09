@@ -36,6 +36,38 @@ test.describe('item panel', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  // In a narrower window the panel floats as a fixed, scrolling layer, and Safari clips a dialog
+  // inside it to the panel. The Move dialog has to open over the whole window instead.
+  test('Move opens over the whole window, not inside the panel', async ({ page }) => {
+    await page.setViewportSize({ width: Math.min(page.viewportSize()!.width, 1100), height: page.viewportSize()!.height });
+    await openWithSample(page);
+    await page.getByRole('button', { name: /^Search/ }).filter({ visible: true }).first().click();
+    await page.keyboard.type('Send the surve');
+    await page.getByRole('option', { name: /Send the surve/ }).first().click();
+    await page.locator('.detail-actions').getByRole('button', { name: 'Move', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: /^Move / });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((el) => !el.closest('.detail'))).toBe(true);
+    const box = (await dialog.boundingBox())!;
+    const width = page.viewportSize()!.width;
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+  });
+});
+
+test.describe('ongoing items', () => {
+  test('have no rating: the row says Ongoing and the details ask nothing about how it is going', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByPlaceholder('Search the pyramid').fill('Answer customers');
+    const row = page.locator('.tree .trow', { hasText: 'Answer customers within one working day' });
+    await expect(row.locator('.ongoing-chip')).toHaveText('Ongoing');
+    await row.locator('.trow-title').click();
+    const detail = page.locator('.detail');
+    await expect(detail.getByRole('radio', { name: 'Ongoing' })).toBeChecked();
+    await expect(detail.getByText('How is it going?')).toHaveCount(0);
+    await expect(detail.getByRole('radiogroup', { name: /going/ })).toHaveCount(0);
+  });
 });
 
 test.describe('To do', () => {
@@ -434,7 +466,9 @@ test.describe('moving to one goal without areas', () => {
     await page.reload();
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
-    await expect(top.first()).toHaveText('Run a half marathon in May');
+    await expect(top).toHaveText(['Happy life']);
+    const below = page.locator('.tree [role="treeitem"][aria-level="2"] > .trow .trow-title');
+    await expect(below.first()).toHaveText('Run a half marathon in May');
     await expect(page.locator('.tree .trow-title', { hasText: /^Health$/ })).toHaveCount(0);
     const kind = (title: string) =>
       page.locator('.tree .trow', { hasText: title }).first().locator('.kind').getAttribute('aria-label');
@@ -486,24 +520,25 @@ test.describe('search', () => {
 });
 
 test.describe('pyramid levels', () => {
-  test('the nested list starts at the objectives; the top goal heads the overview', async ({ page }) => {
+  test('the nested list starts at the top goal, with the objectives one level in', async ({ page }) => {
     await openWithSample(page);
     await goTo(page, 'Pyramid');
     const top = page.locator('.tree [role="treeitem"][aria-level="1"] > .trow .trow-title');
-    await expect(top).toHaveText([/Health/, /Wealth/, /Happiness/]);
-    await expect(page.locator('.tree .trow-title', { hasText: 'Happy life' })).toHaveCount(0);
+    await expect(top).toHaveText([/Happy life/]);
+    const objectives = page.locator('.tree [role="treeitem"][aria-level="2"] > .trow .trow-title');
+    await expect(objectives).toHaveText([/Health/, /Wealth/, /Happiness/]);
     // Branches open as deep as before: the objectives inside them are visible.
     await expect(page.locator('.tree .trow-title', { hasText: 'Current job' })).toBeVisible();
     await page.getByRole('radio', { name: 'Overview' }).click();
     await expect(page.locator('.ov-head-goal')).toContainText('Happy life');
   });
 
-  test('with only a top goal, the overview shows it and both say what to add', async ({ page }) => {
+  test('with only a top goal, both the nested list and the overview show it', async ({ page }) => {
     await page.goto('/');
     await page.locator('.quickadd input').fill('Good life');
     await page.locator('.quickadd input').press('Enter');
     await goTo(page, 'Pyramid');
-    await expect(page.getByText('Nothing under Good life yet')).toBeVisible();
+    await expect(page.locator('.tree .trow-title', { hasText: 'Good life' })).toBeVisible();
     await page.getByRole('radio', { name: 'Overview' }).click();
     await expect(page.locator('.ov-head-goal')).toContainText('Good life');
     await expect(page.locator('.ov-empty')).toContainText('Nothing under Good life yet');

@@ -151,7 +151,7 @@ describe('date labels', () => {
 
 describe('database rows', () => {
   it('an item survives the trip to the database and back, chore flag included', () => {
-    const chore = habit('daily', THU, { repeat: null, chore: true, ongoing: false, rating: null, ratedAt: null });
+    const chore = habit('daily', THU, { repeat: null, chore: true, ongoing: false });
     expect(itemFromRow(itemToRow(chore))).toEqual(itemFromRow(itemToRow(itemFromRow(itemToRow(chore)))));
     expect(itemFromRow(itemToRow(chore)).chore).toBe(true);
     expect(itemFromRow({ ...itemToRow(chore), chore: undefined }).chore).toBe(false);

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Empty, KindIcon } from '../components/bits';
-import { OngoingMark } from '../components/Rating';
+import { Empty, KindIcon, OngoingMark } from '../components/bits';
 import { addDays, dateRange, dayOf, diffDays, fromDay, monthLabel, shortDate, toDay, today } from '../lib/dates';
 import { visibleRows } from '../lib/tree';
-import { RATING_LABEL, type Day, type Item } from '../lib/types';
+import { type Day, type Item } from '../lib/types';
 import { openItem, store, useData, useFilter, useUi } from '../state';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
@@ -218,7 +217,7 @@ export function Timeline() {
       <FilterBar
         viewKey="timeline"
         placeholder="Search the timeline"
-        groups={['kind', 'state', 'dates', 'rating', 'other']}
+        groups={['kind', 'state', 'dates', 'other']}
         sorts={['manual', 'start', 'end', 'title', 'status', 'kind', 'progress']}
       />
 
@@ -299,7 +298,7 @@ export function Timeline() {
 
                 if (item.ongoing) {
                   const left = diffDays(first, shownStart!) * px;
-                  const aria = `${item.title}: ongoing since ${shortDate(shownStart!)}${item.rating ? `, ${RATING_LABEL[item.rating].toLowerCase()}` : ''}. Drag to move the start.`;
+                  const aria = `${item.title}: ongoing since ${shortDate(shownStart!)}. Drag to move the start.`;
                   return (
                     <div key={item.id} className={`tl-row${selectedId === item.id ? ' is-selected' : ''}`}>
                       {label}
@@ -308,7 +307,7 @@ export function Timeline() {
                         <div
                           role="button"
                           tabIndex={0}
-                          className={`tl-bar tl-ongoing ${item.rating ? `rate-${item.rating}` : 'tl-unrated'}`}
+                          className="tl-bar tl-ongoing"
                           style={{ left, width: Math.max(days * px - left, 12) }}
                           title={aria}
                           aria-label={aria}

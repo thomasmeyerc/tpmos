@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { KindIcon } from '../components/bits';
-import { RatingBadge } from '../components/Rating';
+import { KindIcon, OngoingChip } from '../components/bits';
 import { HEALTH_LABEL, health, isEmpty, overview, summary, type Branch, type Breakdown, type Health } from '../lib/overview';
 import { isHabit } from '../lib/tree';
 import { KIND_LABEL, type Item } from '../lib/types';
@@ -68,7 +67,7 @@ function Head({ branch, level, dim }: { branch: Branch; level: 'goal' | 'card'; 
       <button type="button" className="ov-head-btn" onClick={() => openItem(item.id)}>
         {level === 'goal' ? <span className="ov-eyebrow">{KIND_LABEL.goal}</span> : <KindIcon kind={item.kind} size={16} />}
         <span className="ov-head-title">{item.title || 'Untitled'}</span>
-        {item.ongoing ? <RatingBadge item={item} /> : <span className="ov-pct">{pct(b)}</span>}
+        {item.ongoing ? <OngoingChip /> : <span className="ov-pct">{pct(b)}</span>}
       </button>
       <SplitBar b={b} />
       <p className="ov-sum">{summary(b)}</p>
@@ -92,7 +91,7 @@ function Tree({ branches, now, dim }: { branches: Branch[]; now: string; dim: (i
             <KindIcon kind={item.kind} size={15} />
             <span className="ov-row-title">{item.title || 'Untitled'}</span>
             {item.ongoing ? (
-              <RatingBadge item={item} />
+              <OngoingChip />
             ) : (
               <span className="ov-row-count">{isEmpty(b) ? 'Empty' : `${b.done}/${b.total}`}</span>
             )}
