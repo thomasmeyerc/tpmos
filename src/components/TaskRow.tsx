@@ -2,8 +2,7 @@ import type { ReactNode } from 'react';
 import type { Index } from '../lib/tree';
 import type { Item } from '../lib/types';
 import { openItem, useSettings, useUi } from '../state';
-import { Check, Crumbs, DateChip, Icon, KindIcon, StatusTag } from './bits';
-import { RatingBadge } from './Rating';
+import { Check, Crumbs, DateChip, Icon, KindIcon, OngoingChip, StatusTag } from './bits';
 
 /** One line in a flat list (To do). Clicking it opens the detail panel. */
 export function TaskRow({
@@ -45,7 +44,7 @@ export function TaskRow({
       </div>
       <div className="row-meta">
         {item.status === 'blocked' && !item.ongoing && <StatusTag status="blocked" />}
-        {item.ongoing ? <RatingBadge item={item} /> : <DateChip item={item} quietToday={quietToday} />}
+        {item.ongoing ? <OngoingChip /> : <DateChip item={item} quietToday={quietToday} />}
         {actions}
       </div>
     </div>

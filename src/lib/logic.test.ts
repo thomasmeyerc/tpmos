@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, addMonths, diffDays, formatDay, nextOccurrence, today, weekStart } from './dates';
 import { MemoryPersistence } from './db';
-import { EMPTY_FILTER, comparator, matches, treeFilter, type ItemFilter } from './filter';
+import { EMPTY_FILTER, comparator, matches, treeFilter, withDefaults, type ItemFilter } from './filter';
 import { computeStats, niceMax } from './stats';
 import { Store } from './store';
 import { syncOnce, type Remote } from './syncCore';
@@ -11,14 +11,11 @@ import {
   isHabit,
   isUnder,
   needsAttention,
-  needsCheckIn,
   ongoingItems,
   pathOf,
   progress,
-  ratingHistory,
   rollForward,
   roots,
-  setStaleDays,
   todoTasks,
   visibleRows,
 } from './tree';
@@ -649,7 +646,6 @@ describe('filter and sort', () => {
     const none = store.createItem({ title: 'alpha idea', parentId: o.id, kind: 'task' });
     const steady = store.createItem({ title: 'Eat well', parentId: find('Health').id, kind: 'initiative' });
     store.setOngoing(steady.id, true);
-    store.rate(steady.id, 2);
     return { store, find, job, o, late, soon, none, steady: store.items.get(steady.id)! };
   }
   const f = (patch: Partial<ItemFilter>): ItemFilter => ({ ...EMPTY_FILTER, ...patch });
@@ -661,7 +657,7 @@ describe('filter and sort', () => {
     expect(matches(soon, f({ text: 'nothing' }), now)).toBe(false);
   });
 
-  it('combines type, status, dates and rating', () => {
+  it('combines type, status and dates', () => {
     const { store, late, soon, none, steady } = data();
     const all = [...store.ix.byId.values()];
     const names = (x: ItemFilter) => all.filter((i) => matches(i, x, now)).map((i) => i.title).sort();
@@ -669,8 +665,14 @@ describe('filter and sort', () => {
     expect(names(f({ dates: 'week' }))).toEqual([soon.title]);
     expect(names(f({ kinds: ['task'], dates: 'none' }))).toEqual([none.title]);
     expect(names(f({ states: ['ongoing'] }))).toEqual([steady.title]);
-    expect(names(f({ ratings: [1, 2] }))).toEqual([steady.title]);
     expect(names(f({ withNotes: true }))).toEqual([soon.title]);
+  });
+
+  it('drops the old rating conditions and sort from a saved filter', () => {
+    const old = { ...EMPTY_FILTER, ratings: [1, 2], checkIn: true, sort: 'rating', desc: true, repeating: true } as unknown as ItemFilter;
+    const out = withDefaults(old);
+    expect(out).toEqual({ ...EMPTY_FILTER, sort: 'manual', desc: true, repeating: true });
+    expect(withDefaults({ sort: 'end' }).sort).toBe('end');
   });
 
   it('keeps the path above a match in tree views, marked as context', () => {
@@ -806,10 +808,9 @@ describe('habits always repeat', () => {
     const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
     const i = store.createItem({ title: 'Walk every day', parentId: top.id, kind: 'initiative' });
     store.setOngoing(i.id, true);
-    store.rate(i.id, 3);
     expect(store.setKind(i.id, 'task')).toBe(true);
     const after = store.items.get(i.id)!;
-    expect([after.ongoing, after.rating, after.repeat, after.planned, after.status]).toEqual([false, null, 'daily', '2026-12-02', 'todo']);
+    expect([after.ongoing, after.repeat, after.planned, after.status]).toEqual([false, 'daily', '2026-12-02', 'todo']);
     expect(isHabit(after)).toBe(true);
   });
 
@@ -820,7 +821,7 @@ describe('habits always repeat', () => {
     const paused = { ...store.createItem({ title: 'Paused standard', parentId: null, kind: 'task' }), ongoing: true, status: 'dropped' as const };
     store.applyRemote({ items: [{ ...old, updatedAt: '2099-01-01T00:00:00.000Z' }, { ...paused, updatedAt: '2099-01-01T00:00:00.000Z' }], logs: [{ id: 'r1', itemId: old.id, kind: 'rating', text: '4', at, updatedAt: at, deleted: false }] });
     const a = store.items.get(old.id)!;
-    expect([a.ongoing, a.repeat, a.planned, a.status, a.rating]).toEqual([false, 'daily', '2026-12-02', 'todo', null]);
+    expect([a.ongoing, a.repeat, a.planned, a.status]).toEqual([false, 'daily', '2026-12-02', 'todo']);
     expect(store.items.get(paused.id)!.status).toBe('dropped');
     expect(store.logs.has('r1')).toBe(true);
     expect(habitItems(store.ix).map((h) => h.id)).toEqual([old.id]);
@@ -829,8 +830,8 @@ describe('habits always repeat', () => {
 });
 
 describe('ongoing objectives and initiatives', () => {
-  it('lists the running ones, unrated and lowest rated first, and asks for a check-in when a rating gets old', () => {
-    const { store, tick } = device(Date.parse('2026-12-01T09:00:00'));
+  it('lists the running ones in pyramid order, and switching back gives a status again', () => {
+    const { store } = device(Date.parse('2026-12-01T09:00:00'));
     const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
     const mk = (title: string) => {
       const i = store.createItem({ title, parentId: top.id, kind: 'initiative' });
@@ -839,28 +840,11 @@ describe('ongoing objectives and initiatives', () => {
     };
     const calm = mk('Answer within a day');
     const fit = mk('Stay fit');
-    const fresh = mk('Read more');
-    store.rate(calm.id, 4);
-    store.rate(fit.id, 2);
-    // Rating twice on the same day keeps one entry, with the latest value.
-    store.rate(fit.id, 3);
-    expect(ratingHistory(store.logs.values(), fit.id).map((r) => r.value)).toEqual([3]);
-    expect(ongoingItems(store.ix).map((i) => i.title)).toEqual([fresh.title, fit.title, calm.title]);
-
-    const now = '2026-12-05';
-    setStaleDays(3);
-    expect(needsCheckIn(store.items.get(fit.id)!, now)).toBe(true);
-    expect(needsCheckIn(store.items.get(fresh.id)!, now)).toBe(true);
-    setStaleDays(7);
-    expect(needsCheckIn(store.items.get(fit.id)!, now)).toBe(false);
-
-    tick(86_400_000);
-    store.rate(fit.id, 5);
-    expect(ratingHistory(store.logs.values(), fit.id).map((r) => r.value)).toEqual([3, 5]);
-    // Switching back gives it a status again and takes it out of the list.
+    store.createItem({ title: 'Finish the course', parentId: top.id, kind: 'initiative' });
+    expect(ongoingItems(store.ix).map((i) => i.title)).toEqual([calm.title, fit.title]);
     store.setOngoing(calm.id, false);
     expect(store.items.get(calm.id)!.status).toBe('todo');
-    expect(ongoingItems(store.ix).map((i) => i.id)).not.toContain(calm.id);
+    expect(ongoingItems(store.ix).map((i) => i.id)).toEqual([fit.id]);
   });
 });
 
@@ -907,15 +891,15 @@ describe('recently deleted', () => {
   });
 });
 
-describe('outline without the top goal', () => {
-  it('starts below the top goal, and a finished top goal still hides its branch', () => {
+describe('outline with the top goal', () => {
+  it('starts at the top goal, and a finished top goal hides its branch', () => {
     const { store } = device();
     const top = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
     store.createItem({ title: 'Health', parentId: top.id, kind: 'objective' });
     const open = (i: Item) => i.status !== 'done';
-    expect(visibleRows(store.ix, () => true, open, null, true).map((r) => [r.item.title, r.depth])).toEqual([['Health', 0]]);
+    expect(visibleRows(store.ix, () => true, open).map((r) => [r.item.title, r.depth])).toEqual([['Happy life', 0], ['Health', 1]]);
     store.setStatus(top.id, 'done');
-    expect(visibleRows(store.ix, () => true, open, null, true)).toEqual([]);
+    expect(visibleRows(store.ix, () => true, open)).toEqual([]);
   });
 });
 

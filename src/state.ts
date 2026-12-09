@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { defaultPersistence } from './lib/db';
-import { EMPTY_FILTER, type ItemFilter } from './lib/filter';
+import { EMPTY_FILTER, withDefaults, type ItemFilter } from './lib/filter';
 import { Store } from './lib/store';
 import { getSettings, subscribeSettings } from './lib/settings';
 import { getSyncState, subscribeSync } from './lib/sync';
@@ -161,11 +161,11 @@ export const setNoteSort = (noteSort: Ui['noteSort']) => setUi({ noteSort });
 
 /** The filter on a screen; anything saved from an older version is filled in with defaults. */
 export function filterFor(key: string): ItemFilter {
-  return { ...EMPTY_FILTER, ...(ui.filters[key] ?? {}) };
+  return withDefaults(ui.filters[key]);
 }
 
 export function setFilter(key: string, patch: Partial<ItemFilter>) {
-  setUi({ filters: { ...ui.filters, [key]: { ...filterFor(key), ...patch } } });
+  setUi({ filters: { ...ui.filters, [key]: withDefaults({ ...filterFor(key), ...patch }) } });
 }
 
 /** Clears the conditions and the search; the sort stays as chosen. */
@@ -185,7 +185,7 @@ export function deleteSavedFilter(key: string, id: string) {
 
 export function useFilter(key: string): ItemFilter {
   const { filters } = useUi();
-  return { ...EMPTY_FILTER, ...(filters[key] ?? {}) };
+  return withDefaults(filters[key]);
 }
 export const setExpanded = (id: string, open: boolean) => setUi({ expanded: { ...ui.expanded, [id]: open } });
 /** Opens every branch on the way to an item, so it can be seen in the nested list. */
