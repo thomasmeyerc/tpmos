@@ -2753,9 +2753,37 @@ kbd {
 }
 
 .noteed-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: 8px 24px 0;
+}
+
+/* Holds the whole note as text while every line is selected; the lines show the selection. */
+.noteed-all {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
+
+/* One continuous selection over all the lines (the empty space below them is the tail). */
+.noteed-body.is-all::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 18px;
+  right: 18px;
+  bottom: 80px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--series) 22%, transparent);
+  pointer-events: none;
 }
 
 .nb {

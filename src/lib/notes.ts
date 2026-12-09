@@ -122,6 +122,25 @@ export function numbering(blocks: NoteBlock[]): number[] {
   });
 }
 
+/**
+ * A note as plain text, for copying: one line per line, with the list markers and indents that
+ * read well in an email and that paste back into a note as the same kind of line.
+ */
+export function noteToText(blocks: NoteBlock[], title = ''): string {
+  const numbers = numbering(blocks);
+  const lines = blocks.map((b, i) => {
+    const pad = '  '.repeat(b.indent);
+    if (b.type === 'bullet') return `${pad}• ${b.text}`;
+    if (b.type === 'number') return `${pad}${numbers[i]}. ${b.text}`;
+    if (b.type === 'check') return `${pad}[${b.checked ? 'x' : ' '}] ${b.text}`;
+    return b.text;
+  });
+  // Empty lines at the end are left out; the ones in between are kept as spacing.
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const body = lines.join('\n');
+  return title.trim() ? (body ? `${title.trim()}\n\n${body}` : title.trim()) : body;
+}
+
 export function noteTitle(note: Note): string {
   return note.title.trim() || note.blocks.find((b) => b.text.trim())?.text.trim() || 'Untitled note';
 }

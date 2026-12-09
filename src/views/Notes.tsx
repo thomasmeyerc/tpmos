@@ -11,6 +11,7 @@ import {
   noteMatches,
   notePreview,
   noteTitle,
+  noteToText,
   numbering,
   pasteLines,
   shortcut,
@@ -62,6 +63,10 @@ function NoteEditor({ note }: { note: Note }) {
   const [inTitle, setInTitle] = useState(false);
   const [emojiAnchor, setEmojiAnchor] = useState<HTMLElement | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Every line selected at once (Cmd+A), so the whole note can be copied, cut or replaced. */
+  const [allSelected, setAllSelected] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const allRef = useRef<HTMLTextAreaElement>(null);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const pending = useRef<{ id: string; caret: number } | null>(null);
   const lastFocus = useRef<string | null>(null);
@@ -118,6 +123,43 @@ function NoteEditor({ note }: { note: Note }) {
     }
   }, [blocks]);
 
+  // The lines are separate fields, so selecting all of them uses one hidden field holding the
+  // whole note as text: copying from it works with the keyboard and the system menu alike.
+  useLayoutEffect(() => {
+    if (!allSelected) return;
+    allRef.current?.focus();
+    allRef.current?.select();
+  }, [allSelected]);
+
+  const replaceAll = (text: string) => {
+    setAllSelected(false);
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    if (lines.length > 1) {
+      const edit = pasteLines([newBlock()], 0, 0, 0, text);
+      if (edit) change(edit.blocks, edit.focus);
+      return;
+    }
+    const b = newBlock('p', text);
+    change([b], { id: b.id, caret: text.length });
+  };
+
+  const leaveAll = (to: 'start' | 'end') => {
+    setAllSelected(false);
+    const b = to === 'start' ? blocks[0] : blocks[blocks.length - 1];
+    pending.current = { id: b.id, caret: to === 'start' ? 0 : b.text.length };
+    setBlocks([...blocks]);
+  };
+
+  const copyNote = async () => {
+    try {
+      await navigator.clipboard.writeText(noteToText(blocks, title));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Without clipboard access, Cmd+A and copy still work.
+    }
+  };
+
   const change = (next: NoteBlock[], focus?: { id: string; caret: number }) => {
     if (focus) pending.current = focus;
     setBlocks(next);
@@ -163,7 +205,11 @@ function NoteEditor({ note }: { note: Note }) {
     const el = e.currentTarget;
     const b = blocks[index];
     if (e.nativeEvent.isComposing) return;
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a' && blocks.length > 1) {
+      // Select all takes the whole note, not only this line.
+      e.preventDefault();
+      setAllSelected(true);
+    } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const edit = splitBlock(blocks, index, el.selectionStart);
       change(edit.blocks, edit.focus);
@@ -223,9 +269,20 @@ function NoteEditor({ note }: { note: Note }) {
             </button>
           </>
         ) : (
-          <button type="button" className="iconbtn" aria-label="Delete note" title="Delete note" onClick={() => setConfirmDelete(true)}>
-            <Icon name="trash" />
-          </button>
+          <>
+            <button
+              type="button"
+              className={`iconbtn${copied ? ' is-on' : ''}`}
+              aria-label={copied ? 'Copied' : 'Copy note'}
+              title={copied ? 'Copied' : 'Copy the whole note'}
+              onClick={() => void copyNote()}
+            >
+              <Icon name={copied ? 'check' : 'copy'} />
+            </button>
+            <button type="button" className="iconbtn" aria-label="Delete note" title="Delete note" onClick={() => setConfirmDelete(true)}>
+              <Icon name="trash" />
+            </button>
+          </>
         )}
       </div>
 
@@ -306,7 +363,45 @@ function NoteEditor({ note }: { note: Note }) {
         }}
       />
 
-      <div className="noteed-body">
+      <div className={`noteed-body${allSelected ? ' is-all' : ''}`}>
+        {allSelected && (
+          <textarea
+            ref={allRef}
+            className="noteed-all"
+            aria-label="The whole note, selected"
+            readOnly
+            value={noteToText(blocks)}
+            onBlur={() => setAllSelected(false)}
+            onCut={(e) => {
+              e.preventDefault();
+              e.clipboardData.setData('text/plain', noteToText(blocks));
+              replaceAll('');
+            }}
+            onPaste={(e) => {
+              e.preventDefault();
+              replaceAll(e.clipboardData.getData('text/plain'));
+            }}
+            onKeyDown={(e) => {
+              const mod = e.metaKey || e.ctrlKey;
+              if (mod && ['c', 'x', 'v'].includes(e.key.toLowerCase())) return; // copy, cut and paste above
+              if (mod && e.key.toLowerCase() === 'a') e.preventDefault();
+              else if (e.key === 'Backspace' || e.key === 'Delete') {
+                e.preventDefault();
+                replaceAll('');
+              } else if (e.key === 'Escape' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                leaveAll('start');
+              } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                leaveAll('end');
+              } else if (e.key.length === 1 && !mod && !e.altKey) {
+                // Typing replaces the selection, as in any editor.
+                e.preventDefault();
+                replaceAll(e.key);
+              }
+            }}
+          />
+        )}
         {blocks.map((b, i) => {
           const linked = linkFor(b);
           const parent = linked ? parentOf(ix, linked) : null;

@@ -216,3 +216,29 @@ describe('saved settings from an older version', () => {
     expect(readSettings({ menu: [] }).menu.length).toBeGreaterThan(0);
   });
 });
+
+describe('copying a note', () => {
+  it('writes the note as text that pastes back as the same lines', async () => {
+    const { newBlock, noteToText, pasteLines } = await import('./notes');
+    const blocks = [
+      newBlock('h', 'ECCO'),
+      newBlock('bullet', 'UK in 3 days'),
+      newBlock('bullet', 'Returns portal', 1),
+      newBlock('number', 'First'),
+      newBlock('number', 'Second'),
+      { ...newBlock('check', 'Send offer'), checked: true },
+      newBlock('p', ''),
+    ];
+    const text = noteToText(blocks);
+    expect(text).toBe('ECCO\n• UK in 3 days\n  • Returns portal\n1. First\n2. Second\n[x] Send offer');
+    expect(noteToText(blocks, 'Meeting')).toBe(`Meeting\n\n${text}`);
+    const back = pasteLines([newBlock()], 0, 0, 0, text)!.blocks;
+    expect(back.slice(1).map((b) => [b.type, b.text, b.indent, b.checked])).toEqual([
+      ['bullet', 'UK in 3 days', 0, false],
+      ['bullet', 'Returns portal', 1, false],
+      ['number', 'First', 0, false],
+      ['number', 'Second', 0, false],
+      ['check', 'Send offer', 0, true],
+    ]);
+  });
+});

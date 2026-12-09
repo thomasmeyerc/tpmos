@@ -563,3 +563,47 @@ test('the counts in the side menu are the same pill, lined up on the right', asy
   expect(boxes.length).toBeGreaterThan(1);
   for (const b of boxes) expect(b).toEqual(boxes[0]);
 });
+
+test.describe('copying a note', () => {
+  test.beforeEach(async ({ context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  });
+
+  test('select all takes every line, copies the whole note, and typing replaces it', async ({ page }) => {
+    test.skip(isPhone(page), 'Select all is a keyboard shortcut.');
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    await page.locator('.notecard').first().click();
+    const lines = page.locator('.noteed-body .nb textarea');
+    const count = await lines.count();
+    expect(count).toBeGreaterThan(2);
+    const first = (await lines.nth(0).inputValue()).trim();
+    const last = (await lines.nth(count - 1).inputValue()).trim() || (await lines.nth(count - 2).inputValue()).trim();
+    await lines.nth(1).click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-all/);
+    await page.keyboard.press('ControlOrMeta+c');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain(first);
+    expect(copied).toContain(last);
+    expect(copied.split('\n').length).toBeGreaterThan(2);
+    // Typing replaces everything, like any editor.
+    await page.keyboard.type('Fresh start');
+    await expect(page.locator('.noteed-body')).not.toHaveClass(/is-all/);
+    await expect(lines).toHaveCount(1);
+    await expect(lines.first()).toHaveValue('Fresh start');
+  });
+
+  test('the copy button copies the title and every line', async ({ page }) => {
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    // On iPhone the last note may already be open, with the list hidden.
+    if (!(await page.locator('.noteed').count())) await page.locator('.notecard').first().click();
+    const title = await page.getByRole('textbox', { name: 'Title' }).inputValue();
+    await page.getByRole('button', { name: 'Copy note' }).click();
+    await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.startsWith(title.trim())).toBe(true);
+    expect(copied.split('\n').length).toBeGreaterThan(3);
+  });
+});
