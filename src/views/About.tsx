@@ -45,7 +45,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'pyramid',
     title: 'When plans change: Pyramid and Timeline',
-    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Nested to Pyramid to see each goal as a triangle of its own: the goal at the tip, each level a band split into its items and filled as work gets done, and tasks along the base in the colour of how they stand. Timeline shows everything with dates side by side, so clashes and gaps are visible.',
+    text: 'Work on the structure in Pyramid. "New item" creates anything and asks where it goes; the + on a row adds below it, offering only the levels that belong there. Drag a row by its grip to move it, and tap a row\'s icon to change its type. Search, Filter and the sort button narrow and order the list, and "Show finished" brings back what is done. Switch from Nested to Overview to see how it is all going: each goal with its share done, its objectives as tiles, everything under an objective nested inside its tile with a bar split by how the work stands, and every task as a dot in that colour (round for habits). Timeline shows everything with dates side by side, so clashes and gaps are visible.',
   },
   {
     icon: 'search',

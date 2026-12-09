@@ -45,7 +45,7 @@ export interface Ui {
   /** Branches the user opened or closed by hand; anything else follows the default. */
   expanded: Record<string, boolean>;
   /** How the Pyramid view draws the pyramid. */
-  pyramidMode: 'nested' | 'pyramid';
+  pyramidMode: 'nested' | 'overview';
   /** The note open in Notes. */
   noteId: string | null;
   /** The filter and sort on each screen that has one. */
@@ -80,9 +80,9 @@ function load(): Ui {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     // Review and Inbox were removed; a saved view of either opens the pyramid.
     if (saved.view === 'review' || saved.view === 'inbox') saved.view = 'pyramid';
-    // Outline is now called Nested, and Stacked (once the Map) is now called Pyramid.
+    // Outline is now called Nested. The drawn pyramid (once Stacked, once the Map) became the Overview.
     if (saved.pyramidMode === 'outline') saved.pyramidMode = 'nested';
-    if (saved.pyramidMode === 'stack' || saved.pyramidMode === 'graph') saved.pyramidMode = 'pyramid';
+    if (['stack', 'graph', 'pyramid'].includes(saved.pyramidMode)) saved.pyramidMode = 'overview';
     // Focus was removed; a saved focus is forgotten.
     delete saved.scopeId;
     return { ...base, ...saved, selectedId: null, ...(start !== 'last' ? { view: start } : {}), ...linkedView() };

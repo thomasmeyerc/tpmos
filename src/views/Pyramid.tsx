@@ -7,7 +7,7 @@ import { dateRange } from '../lib/dates';
 import { isOpen, pathOf, progress, roots, topSkipped, visibleRows } from '../lib/tree';
 import { KIND_LABEL, type Item, type Kind } from '../lib/types';
 import { clearFilter, openItem, revealPath, setExpanded, setPyramidMode, store, useData, useFilter, useSettings, useUi } from '../state';
-import { Stack } from './Stack';
+import { Overview } from './Overview';
 import { FilterBar } from '../components/FilterBar';
 import { comparator, isFiltering, treeFilter } from '../lib/filter';
 import { today } from '../lib/dates';
@@ -20,7 +20,7 @@ const INDENT = 16;
 export function Pyramid() {
   const { ix } = useData();
   const { expanded, selectedId, pyramidMode } = useUi();
-  const drawn = pyramidMode === 'pyramid';
+  const drawn = pyramidMode === 'overview';
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState<{ id: string; kind: Kind } | null>(null);
   const [menu, setMenu] = useState<{ type: 'add' | 'kind'; item: Item; depth: number; anchor: HTMLElement } | null>(null);
@@ -30,7 +30,7 @@ export function Pyramid() {
   const settings = useSettings();
   /** Branches open as deep as set in Settings, until the user opens or closes them. */
   const isExpanded = (id: string, depth: number) => expanded[id] ?? depth < settings.openDepth;
-  // The one top goal is left out of the nested list (it is the tip of the drawn pyramid), so rows start one level down.
+  // The one top goal is left out of the nested list (the overview shows it at the top), so rows start one level down.
   const lift = topSkipped(ix) ? 1 : 0;
   const f = useFilter('pyramid');
   const filtering = isFiltering(f);
@@ -43,7 +43,7 @@ export function Pyramid() {
   const canDrag = !filtering && f.sort === 'manual';
   const keep = (i: Item) =>
     (!tf || tf.keep.has(i.id)) && (showClosed || f.states.length > 0 || isOpen(i));
-  // The top goal the nested list leaves out, when it is shown at all (it is still the tip of the drawn pyramid).
+  // The top goal the nested list leaves out, when it is shown at all (the overview still shows it).
   const skippedTop = lift ? roots(ix)[0] : undefined;
   const topShown = !!skippedTop && keep(skippedTop);
   const rows = useMemo(
@@ -91,7 +91,7 @@ export function Pyramid() {
           <Icon name="plus" size={16} /> New item
         </button>
         <div className="seg seg-small seg-nowrap" role="radiogroup" aria-label="Show the pyramid as">
-          {(['nested', 'pyramid'] as const).map((m) => (
+          {(['nested', 'overview'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -100,7 +100,7 @@ export function Pyramid() {
               className={`seg-btn${pyramidMode === m ? ' is-on' : ''}`}
               onClick={() => setPyramidMode(m)}
             >
-              {m === 'nested' ? 'Nested' : 'Pyramid'}
+              {m === 'nested' ? 'Nested' : 'Overview'}
             </button>
           ))}
         </div>
@@ -114,7 +114,7 @@ export function Pyramid() {
       />
 
       {drawn && (rows.length > 0 || topShown) ? (
-        <Stack showFinished={showClosed} highlight={tf} />
+        <Overview showFinished={showClosed} highlight={tf} />
       ) : rows.length === 0 && filtering ? (
         <Empty title="Nothing matches this filter">
           <button type="button" className="link" onClick={() => clearFilter('pyramid')}>

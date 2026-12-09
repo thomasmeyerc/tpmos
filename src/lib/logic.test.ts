@@ -9,7 +9,6 @@ import {
   habitItems,
   isChore,
   isHabit,
-  isUnder,
   needsAttention,
   needsCheckIn,
   ongoingItems,
@@ -23,7 +22,7 @@ import {
   visibleRows,
 } from './tree';
 import { dayScores, habitDays, habitStats, periodsBetween } from './habits';
-import { layoutStack, layoutStacks, taskState } from './stack';
+import { breakdown, health, overview, summary } from './overview';
 import { childKinds, parentKinds, type Item, type LogEntry, type Note } from './types';
 import { backspaceAtStart, newBlock, numbering, parseLine, pasteLines, shortcut, splitBlock } from './notes';
 import { kindBlocked, logsFor } from './store';
@@ -300,93 +299,76 @@ describe('sync between two devices', () => {
   });
 });
 
-describe('pyramid view', () => {
-  function pyramid() {
-    const { store } = device();
-    store.seedStarter();
-    const job = [...store.items.values()].find((i) => i.title === 'Current job')!;
-    const objective = store.createItem({ title: 'Objective', parentId: job.id, kind: 'objective' });
-    const a = store.createItem({ title: 'Initiative A', parentId: objective.id, kind: 'initiative' });
-    const b = store.createItem({ title: 'Initiative B', parentId: objective.id, kind: 'initiative' });
-    for (const t of ['one', 'two', 'three']) store.createItem({ title: t, parentId: a.id, kind: 'task' });
-    const four = store.createItem({ title: 'four', parentId: b.id, kind: 'task' });
-    store.createItem({ title: 'not in the pyramid', parentId: null });
-    return { store, job, objective, a, b, four };
-  }
-
-  it('puts every task on the base, each item under its parent, and fills the width', () => {
+describe('pyramid overview', () => {
+  const NOW = '2026-12-02';
+  function life() {
     const { store } = device();
     const g = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
-    const o = store.createItem({ title: 'Health', parentId: g.id, kind: 'objective' });
-    const i = store.createItem({ title: 'Run', parentId: o.id, kind: 'initiative' });
-    store.createItem({ title: 'Long run', parentId: i.id, kind: 'task' });
-    const done = store.createItem({ title: 'Shoes', parentId: i.id, kind: 'task' });
+    const health = store.createItem({ title: 'Health', parentId: g.id, kind: 'objective' });
+    const run = store.createItem({ title: 'Run', parentId: health.id, kind: 'initiative' });
+    const done = store.createItem({ title: 'Buy shoes', parentId: run.id, kind: 'task' });
     store.toggleDone(done.id);
-    store.createItem({ title: 'Stretch', parentId: o.id, kind: 'task' });
-    const empty = store.createItem({ title: 'Wealth', parentId: g.id, kind: 'objective' });
+    const late = store.createItem({ title: 'Book physio', parentId: run.id, kind: 'task', end: '2026-11-30' });
+    const today = store.createItem({ title: 'Long run', parentId: run.id, kind: 'task', planned: NOW });
+    const active = store.createItem({ title: 'Plan the route', parentId: run.id, kind: 'task' });
+    store.setStatus(active.id, 'active');
+    const waiting = store.createItem({ title: 'Stretch', parentId: health.id, kind: 'task' });
+    const dropped = store.createItem({ title: 'Swim', parentId: health.id, kind: 'task' });
+    store.setStatus(dropped.id, 'dropped');
+    const wealth = store.createItem({ title: 'Wealth', parentId: g.id, kind: 'objective' });
+    return { store, g, health, run, done, late, today, active, waiting, dropped, wealth };
+  }
 
-    const { blocks, rows } = layoutStack(store.ix, g, true);
-    const at = (id: string) => blocks.find((b) => b.item.id === id)!;
-    expect(rows).toBe(4);
-    expect(blocks.filter((b) => b.item.kind === 'task').every((b) => b.row === 3)).toBe(true);
-    expect(at(g.id)).toMatchObject({ row: 0, f0: 0, f1: 1 });
-    // Work decides the width: Health has three tasks, the empty Wealth counts as one.
-    expect(at(o.id).f1).toBeCloseTo(0.75);
-    expect(at(empty.id)).toMatchObject({ row: 1, lastRow: 3 });
-    expect(at(i.id).done).toBeCloseTo(0.5);
-    const kidsOfRun = blocks.filter((b) => b.item.parentId === i.id);
-    expect(Math.min(...kidsOfRun.map((b) => b.f0))).toBeCloseTo(at(i.id).f0);
-    expect(Math.max(...kidsOfRun.map((b) => b.f1))).toBeCloseTo(at(i.id).f1);
-
-    // Without finished work the done task leaves, and Run is half as wide.
-    const open = layoutStack(store.ix, g, false);
-    expect(open.blocks.some((b) => b.item.id === done.id)).toBe(false);
+  it('says how each task stands, red before due before in progress', () => {
+    const { store, done, late, today, active, waiting } = life();
+    const at = (i: Item) => health(store.ix.byId.get(i.id)!, NOW);
+    expect([at(done), at(late), at(today), at(active), at(waiting)]).toEqual(['done', 'late', 'today', 'active', 'todo']);
+    // Blocked is red too, even with nothing overdue; a done task is done whatever its dates say.
+    expect(health({ ...store.ix.byId.get(waiting.id)!, status: 'blocked' }, NOW)).toBe('late');
+    expect(health({ ...store.ix.byId.get(late.id)!, status: 'done' }, NOW)).toBe('done');
   });
 
-  it('never lets blocks on the same row overlap, and leaves unplaced tasks out', () => {
-    const { store, job } = pyramid();
-    const { blocks } = layoutStack(store.ix, job, true);
-    const overlaps = blocks.flatMap((p) =>
-      blocks
-        .filter((q) => p !== q && p.row <= q.lastRow && q.row <= p.lastRow && p.f0 < q.f1 - 1e-9 && q.f0 < p.f1 - 1e-9)
-        .map((q) => [p.item.title, q.item.title]),
-    );
-    expect(blocks.length).toBeGreaterThan(1);
-    expect(overlaps).toEqual([]);
-    expect(blocks.some((b) => b.item.title === 'not in the pyramid')).toBe(false);
+  it('splits the work below an item, counting exactly what progress counts', () => {
+    const { store, g, health: h, run, wealth } = life();
+    const b = breakdown(store.ix, h.id, NOW);
+    expect(b).toEqual({ done: 1, late: 1, today: 1, active: 1, todo: 1, total: 5 });
+    for (const id of [g.id, h.id, run.id, wealth.id]) {
+      const p = progress(store.ix, id);
+      const x = breakdown(store.ix, id, NOW);
+      expect([x.done, x.total]).toEqual([p.done, p.total]);
+      expect(x.done + x.late + x.today + x.active + x.todo).toBe(x.total);
+    }
+    // A branch marked done counts as finished, loose ends and all.
+    store.setStatus(run.id, 'done');
+    expect(breakdown(store.ix, h.id, NOW)).toMatchObject({ done: 4, late: 0, total: 5 });
+    expect(summary(breakdown(store.ix, h.id, NOW))).toBe('4 of 5 done');
+    expect(summary(breakdown(store.ix, wealth.id, NOW))).toBe('Nothing below it yet');
   });
 
-  it('can leave finished work out', () => {
-    const { store, job, objective, four, b } = pyramid();
-    const titles = (show: boolean) =>
-      layoutStack(store.ix, job, show)
-        .blocks.filter((x) => isUnder(store.ix, x.item, objective.id))
-        .map((x) => x.item.title);
-    expect(titles(true)).toEqual(['Objective', 'Initiative A', 'one', 'two', 'three', 'Initiative B', 'four']);
-    store.toggleDone(four.id);
-    store.setStatus(b.id, 'done');
-    expect(titles(false)).toEqual(['Objective', 'Initiative A', 'one', 'two', 'three']);
+  it('puts objectives under the goal, tasks as dots, and leaves dropped and finished work out', () => {
+    const { store, g, health: h, run, done, late, today, active, waiting } = life();
+    const [top] = overview(store.ix, false, NOW);
+    expect(top.item.id).toBe(g.id);
+    expect(top.branches.map((b) => b.item.title)).toEqual(['Health', 'Wealth']);
+    const healthB = top.branches[0];
+    expect(healthB.tasks.map((t) => t.id)).toEqual([waiting.id]);
+    expect(healthB.branches.map((b) => b.item.id)).toEqual([run.id]);
+    expect(healthB.branches[0].tasks.map((t) => t.id)).toEqual([late.id, today.id, active.id]);
+    expect(summary(healthB.breakdown)).toBe('1 of 5 done · 1 late or blocked · 1 due now');
+    // Finished work comes back when asked for.
+    const [all] = overview(store.ix, true, NOW);
+    expect(all.branches[0].branches[0].tasks.map((t) => t.id)).toContain(done.id);
+    // A finished branch leaves with its tasks, unless something open still hangs below it.
+    for (const t of [late, today, active]) store.toggleDone(t.id);
+    store.setStatus(run.id, 'done');
+    expect(overview(store.ix, false, NOW)[0].branches.find((b) => b.item.id === h.id)!.branches).toEqual([]);
   });
 
-  it('draws a pyramid for every goal, ongoing branches included', () => {
-    const { store, job } = pyramid();
-    const life = store.createItem({ title: 'Happy life', parentId: null, kind: 'goal' });
-    const health = store.createItem({ title: 'Health', parentId: life.id, kind: 'objective' });
-    store.setOngoing(health.id, true);
-    store.createItem({ title: 'Run', parentId: health.id, kind: 'task' });
-    const stacks = layoutStacks(store.ix, false);
-    expect(stacks.length).toBeGreaterThanOrEqual(2);
-    expect(stacks.some((s) => s.goal.id !== life.id && s.layout.blocks.some((x) => x.item.id === job.id))).toBe(true);
-    expect(stacks.map((s) => s.goal.id)).toContain(life.id);
-    const mine = stacks.find((s) => s.goal.id === life.id)!.layout;
-    expect(mine.blocks.map((x) => x.item.title)).toEqual(['Happy life', 'Health', 'Run']);
-    expect(mine.blocks[0]).toMatchObject({ f0: 0, f1: 1 });
-  });
-
-  it('marks overdue tasks before anything else', () => {
-    const t = { ...pyramid().four, end: '2026-01-01', status: 'active' as const };
-    expect(taskState(t, '2026-12-02')).toBe('late');
-    expect(taskState({ ...t, status: 'done' }, '2026-12-02')).toBe('done');
+  it('gives every goal at the top its own overview', () => {
+    const { store } = life();
+    store.createItem({ title: 'Side project', parentId: null, kind: 'goal' });
+    store.createItem({ title: 'not in the pyramid', parentId: null, kind: 'task' });
+    expect(overview(store.ix, false, NOW).map((x) => x.item.title)).toEqual(['Happy life', 'Side project']);
   });
 });
 
