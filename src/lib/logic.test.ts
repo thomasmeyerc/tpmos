@@ -21,7 +21,7 @@ import {
 import { dayScores, habitDays, habitStats, periodsBetween } from './habits';
 import { breakdown, health, overview, summary } from './overview';
 import { childKinds, parentKinds, type Item, type LogEntry, type Note } from './types';
-import { backspaceAtStart, newBlock, numbering, parseLine, pasteLines, shortcut, splitBlock } from './notes';
+import { backspaceAtStart, indentRange, newBlock, numbering, orderPoints, parseLine, pasteLines, rangeText, replaceRange, setTypeRange, shortcut, splitBlock } from './notes';
 import { kindBlocked, logsFor } from './store';
 
 /** A store whose clock only moves when the test says so. */
@@ -543,6 +543,61 @@ describe('note editing', () => {
   it('numbers each numbered list from 1 and restarts after other text', () => {
     const b = [newBlock('number', 'a'), newBlock('number', 'b'), newBlock('number', 'b1', 1), newBlock('number', 'c'), newBlock('p', 'x'), newBlock('number', 'd')];
     expect(numbering(b)).toEqual([1, 2, 1, 3, 0, 1]);
+  });
+
+  describe('a selection over several lines', () => {
+    const note = () => [newBlock('p', 'Agenda'), newBlock('bullet', 'carriers'), newBlock('number', 'pricing'), newBlock('p', 'next steps')];
+
+    it('orders its two ends, whichever way it was dragged', () => {
+      const a = { index: 2, offset: 1 };
+      const b = { index: 0, offset: 4 };
+      expect(orderPoints(a, b)).toEqual([b, a]);
+      expect(orderPoints(b, a)).toEqual([b, a]);
+      expect(orderPoints({ index: 1, offset: 5 }, { index: 1, offset: 2 })).toEqual([{ index: 1, offset: 2 }, { index: 1, offset: 5 }]);
+    });
+
+    it('copies as text, with markers on whole lines only', () => {
+      const b = note();
+      expect(rangeText(b, { index: 0, offset: 2 }, { index: 2, offset: 4 })).toBe('enda\n• carriers\n1. pric');
+      expect(rangeText(b, { index: 3, offset: 4 }, { index: 1, offset: 0 })).toBe('• carriers\n1. pricing\nnext');
+      expect(rangeText(b, { index: 1, offset: 1 }, { index: 1, offset: 4 })).toBe('arr');
+    });
+
+    it('deletes across lines and joins what is left, keeping the first line\'s kind', () => {
+      const b = note();
+      const e = replaceRange(b, { index: 1, offset: 3 }, { index: 3, offset: 5 }, '');
+      expect(e.blocks.map((x) => [x.type, x.text])).toEqual([['p', 'Agenda'], ['bullet', 'carsteps']]);
+      expect(e.focus).toEqual({ id: b[1].id, caret: 3 });
+    });
+
+    it('replaces the selection with what is typed, or with pasted lines', () => {
+      const b = note();
+      const typed = replaceRange(b, { index: 2, offset: 7 }, { index: 0, offset: 0 }, 'X');
+      expect(typed.blocks.map((x) => x.text)).toEqual(['X', 'next steps']);
+      expect(typed.focus).toEqual({ id: b[0].id, caret: 1 });
+      const pasted = replaceRange(b, { index: 0, offset: 6 }, { index: 3, offset: 0 }, ':\n- one\n- two');
+      expect(pasted.blocks.map((x) => [x.type, x.text])).toEqual([['p', 'Agenda:'], ['bullet', 'one'], ['bullet', 'twonext steps']]);
+    });
+
+    it('keeps a pyramid link when lines are joined', () => {
+      const b = [newBlock('p', 'one'), { ...newBlock('p', 'two'), itemId: 'x' }];
+      expect(replaceRange(b, { index: 0, offset: 3 }, { index: 1, offset: 0 }, '').blocks).toMatchObject([{ text: 'onetwo', itemId: 'x' }]);
+    });
+
+    it('always leaves at least one line', () => {
+      const b = note();
+      const e = replaceRange(b, { index: 0, offset: 0 }, { index: 3, offset: 10 }, '');
+      expect(e.blocks).toHaveLength(1);
+      expect(e.blocks[0].text).toBe('');
+    });
+
+    it('formats every selected line at once, and back to text when they all have the format', () => {
+      const b = note();
+      const listed = setTypeRange(b, 3, 1, 'bullet');
+      expect(listed.map((x) => x.type)).toEqual(['p', 'bullet', 'bullet', 'bullet']);
+      expect(setTypeRange(listed, 1, 3, 'bullet').map((x) => x.type)).toEqual(['p', 'p', 'p', 'p']);
+      expect(indentRange(listed, 1, 3, 1).map((x) => x.indent)).toEqual([0, 1, 1, 1]);
+    });
   });
 });
 

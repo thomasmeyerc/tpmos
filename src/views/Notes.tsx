@@ -6,6 +6,7 @@ import { relativeDate, toDay } from '../lib/dates';
 import {
   backspaceAtStart,
   indentBlock,
+  indentRange,
   isList,
   newBlock,
   noteMatches,
@@ -13,9 +14,14 @@ import {
   noteTitle,
   noteToText,
   numbering,
+  orderPoints,
   pasteLines,
+  rangeText,
+  replaceRange,
+  setTypeRange,
   shortcut,
   splitBlock,
+  type NotePoint,
 } from '../lib/notes';
 import { parentOf } from '../lib/tree';
 import { KIND_LABEL, type BlockType, type Note, type NoteBlock } from '../lib/types';
@@ -63,10 +69,27 @@ function NoteEditor({ note }: { note: Note }) {
   const [inTitle, setInTitle] = useState(false);
   const [emojiAnchor, setEmojiAnchor] = useState<HTMLElement | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  /** Every line selected at once (Cmd+A), so the whole note can be copied, cut or replaced. */
-  const [allSelected, setAllSelected] = useState(false);
   const [copied, setCopied] = useState(false);
-  const allRef = useRef<HTMLTextAreaElement>(null);
+  /**
+   * A selection over several lines. Each line is its own field, and a selection cannot leave a
+   * field, so while one is made the body shows the lines as plain text that the browser selects
+   * across: by dragging with the mouse, with Shift, or with the handles on a phone. The body is
+   * editable then, so the keyboard and the phone's Cut, Copy and Paste menu work on it, but the
+   * browser never changes it: each change is made to the lines here, and they become fields again.
+   */
+  const [selecting, setSelecting] = useState(false);
+  const [range, setRange] = useState<{ a: NotePoint; b: NotePoint } | null>(null);
+  const rangeRef = useRef<{ a: NotePoint; b: NotePoint } | null>(null);
+  /** The selection when a composed character or word began (dead keys, Asian keyboards). */
+  const composing = useRef<{ a: NotePoint; b: NotePoint } | null>(null);
+  /** Changed after a composition, which the browser writes into the text itself. */
+  const [bodyKey, setBodyKey] = useState(0);
+  /** A selection being dragged out with the mouse, from where the button went down. */
+  const drag = useRef<{ anchor: NotePoint; x: number; y: number; once?: boolean } | null>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const texts = useRef(new Map<string, HTMLDivElement>());
+  /** How tall each field was, so the text standing in for it does not move by a fraction. */
+  const heights = useRef(new Map<string, number>());
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const pending = useRef<{ id: string; caret: number } | null>(null);
   const lastFocus = useRef<string | null>(null);
@@ -111,8 +134,8 @@ function NoteEditor({ note }: { note: Note }) {
     setBlocks(note.blocks.length ? note.blocks : [newBlock()]);
   }, [note]);
 
-  useLayoutEffect(() => {
-    for (const el of refs.current.values()) fit(el);
+  /** Puts the cursor where the last change asked for it. */
+  const applyPending = () => {
     const f = pending.current;
     if (!f) return;
     pending.current = null;
@@ -121,33 +144,6 @@ function NoteEditor({ note }: { note: Note }) {
       el.focus();
       el.setSelectionRange(f.caret, f.caret);
     }
-  }, [blocks]);
-
-  // The lines are separate fields, so selecting all of them uses one hidden field holding the
-  // whole note as text: copying from it works with the keyboard and the system menu alike.
-  useLayoutEffect(() => {
-    if (!allSelected) return;
-    allRef.current?.focus();
-    allRef.current?.select();
-  }, [allSelected]);
-
-  const replaceAll = (text: string) => {
-    setAllSelected(false);
-    const lines = text.replace(/\r\n?/g, '\n').split('\n');
-    if (lines.length > 1) {
-      const edit = pasteLines([newBlock()], 0, 0, 0, text);
-      if (edit) change(edit.blocks, edit.focus);
-      return;
-    }
-    const b = newBlock('p', text);
-    change([b], { id: b.id, caret: text.length });
-  };
-
-  const leaveAll = (to: 'start' | 'end') => {
-    setAllSelected(false);
-    const b = to === 'start' ? blocks[0] : blocks[blocks.length - 1];
-    pending.current = { id: b.id, caret: to === 'start' ? 0 : b.text.length };
-    setBlocks([...blocks]);
   };
 
   const copyNote = async () => {
@@ -172,16 +168,274 @@ function NoteEditor({ note }: { note: Note }) {
     change(blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   };
 
+  // ----- selecting over several lines -----
+
+  const textEl = (i: number) => {
+    const b = latest.current.blocks[i];
+    return b ? texts.current.get(b.id) : undefined;
+  };
+
+  /** The place in the note of a point in the page's selection. */
+  const toPoint = (node: Node, offset: number): NotePoint | null => {
+    const bs = latest.current.blocks;
+    for (let i = 0; i < bs.length; i++) {
+      const el = texts.current.get(bs[i].id);
+      if (!el) continue;
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      let c: number;
+      try {
+        c = r.comparePoint(node, offset);
+      } catch {
+        return null;
+      }
+      if (c < 0) return { index: i, offset: 0 };
+      if (c === 0) {
+        const before = document.createRange();
+        before.setStart(el, 0);
+        before.setEnd(node, offset);
+        return { index: i, offset: Math.min(before.toString().length, bs[i].text.length) };
+      }
+    }
+    const last = bs.length - 1;
+    return { index: last, offset: bs[last].text.length };
+  };
+
+  const toDom = (p: NotePoint): [Node, number] | null => {
+    const el = textEl(p.index);
+    if (!el) return null;
+    const t = el.firstChild;
+    return t ? [t, Math.min(p.offset, t.textContent?.length ?? 0)] : [el, 0];
+  };
+
+  /** The place in the note under the mouse. */
+  const pointAt = (x: number, y: number): NotePoint | null => {
+    const bs = latest.current.blocks;
+    const first = textEl(0);
+    const last = textEl(bs.length - 1);
+    if (!first || !last) return null;
+    if (y < first.getBoundingClientRect().top) return { index: 0, offset: 0 };
+    if (y > last.getBoundingClientRect().bottom) return { index: bs.length - 1, offset: bs[bs.length - 1].text.length };
+    const doc = document as Document & {
+      caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    };
+    let node: Node | null = null;
+    let offset = 0;
+    if (doc.caretPositionFromPoint) {
+      const c = doc.caretPositionFromPoint(x, y);
+      if (c) [node, offset] = [c.offsetNode, c.offset];
+    } else if (doc.caretRangeFromPoint) {
+      const r = doc.caretRangeFromPoint(x, y);
+      if (r) [node, offset] = [r.startContainer, r.startOffset];
+    }
+    if (node && surface.current?.contains(node)) return toPoint(node, offset);
+    // Beside the text: the start or the end of the line there.
+    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('.nb');
+    const i = row ? Number(row.dataset.index) : NaN;
+    const el = textEl(i);
+    if (!el) return null;
+    return { index: i, offset: x < el.getBoundingClientRect().left ? 0 : bs[i].text.length };
+  };
+
+  /** Shows the selection kept here in the page. */
+  const showRange = () => {
+    const r = rangeRef.current;
+    const sel = document.getSelection();
+    const a = r && toDom(r.a);
+    const b = r && toDom(r.b);
+    if (sel && a && b) sel.setBaseAndExtent(a[0], a[1], b[0], b[1]);
+  };
+
+  const select = (a: NotePoint, b: NotePoint) => {
+    if (!selecting) {
+      heights.current.clear();
+      for (const [id, el] of refs.current) heights.current.set(id, el.offsetHeight);
+    }
+    rangeRef.current = { a, b };
+    setRange({ a, b });
+    setSelecting(true);
+  };
+
+  /** Back to writing in the lines, with the cursor at a place when one is given. */
+  const leave = (at?: NotePoint) => {
+    const b = at && latest.current.blocks[at.index];
+    if (at && b) pending.current = { id: b.id, caret: at.offset };
+    rangeRef.current = null;
+    setRange(null);
+    setSelecting(false);
+  };
+
+  /** Reads the page's selection after it changed; a selection of nothing is a cursor again. */
+  const readSelection = () => {
+    const sel = document.getSelection();
+    const body = surface.current;
+    if (!sel?.anchorNode || !sel.focusNode || !body?.contains(sel.anchorNode) || !body.contains(sel.focusNode)) return;
+    const a = toPoint(sel.anchorNode, sel.anchorOffset);
+    const b = toPoint(sel.focusNode, sel.focusOffset);
+    if (!a || !b) return;
+    if (a.index === b.index && a.offset === b.offset) return leave(b);
+    const cur = rangeRef.current;
+    rangeRef.current = { a, b };
+    if (!cur || JSON.stringify(cur) !== JSON.stringify({ a, b })) setRange({ a, b });
+  };
+
+  /** Typing, deleting, cutting or pasting over the selection: the lines change and are fields again. */
+  const replaceSelection = (text: string, newLine = false) => {
+    const r = rangeRef.current;
+    if (!r) return;
+    let edit = replaceRange(latest.current.blocks, r.a, r.b, text);
+    if (newLine) edit = splitBlock(edit.blocks, edit.blocks.findIndex((x) => x.id === edit.focus.id), edit.focus.caret);
+    rangeRef.current = null;
+    setRange(null);
+    setSelecting(false);
+    change(edit.blocks, edit.focus);
+  };
+
+  useLayoutEffect(() => {
+    if (!selecting) {
+      for (const el of refs.current.values()) fit(el);
+      applyPending();
+      return;
+    }
+    surface.current?.focus({ preventScroll: true });
+    const d = drag.current;
+    if (d) {
+      const p = pointAt(d.x, d.y);
+      if (p) rangeRef.current = { a: d.anchor, b: p };
+      if (d.once) drag.current = null;
+    }
+    showRange();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selecting]);
+
+  useEffect(() => {
+    const body = surface.current;
+    if (!selecting || !body) return;
+    const onChange = () => {
+      if (!drag.current && !composing.current) readSelection();
+    };
+    // The browser would change the text itself; the lines are changed here instead.
+    const onInput = (e: InputEvent) => {
+      const t = e.inputType;
+      if (composing.current || e.isComposing || t.includes('Composition')) return;
+      e.preventDefault();
+      if (t === 'insertParagraph' || t === 'insertLineBreak') replaceSelection('', true);
+      else if (t.startsWith('delete')) {
+        if (t !== 'deleteByCut' && t !== 'deleteByDrag') replaceSelection('');
+      } else if (t.startsWith('insert')) replaceSelection(e.data ?? e.dataTransfer?.getData('text/plain') ?? '');
+    };
+    // A composed character (a dead key such as ´ then e) or word (Chinese, Japanese, Android
+    // keyboards) cannot be stopped, so the browser writes it into the text. When it is done, what
+    // it wrote replaces the selection in the lines, and the text the browser changed is rebuilt.
+    const onComposeStart = () => {
+      composing.current = rangeRef.current;
+    };
+    const onComposeEnd = (e: CompositionEvent) => {
+      const r = composing.current;
+      composing.current = null;
+      if (!r) return;
+      rangeRef.current = r;
+      setBodyKey((k) => k + 1);
+      replaceSelection(e.data ?? '');
+    };
+    document.addEventListener('selectionchange', onChange);
+    body.addEventListener('beforeinput', onInput);
+    body.addEventListener('compositionstart', onComposeStart);
+    body.addEventListener('compositionend', onComposeEnd);
+    return () => {
+      document.removeEventListener('selectionchange', onChange);
+      body.removeEventListener('beforeinput', onInput);
+      body.removeEventListener('compositionstart', onComposeStart);
+      body.removeEventListener('compositionend', onComposeEnd);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selecting]);
+
+  /** Mouse down in a line: dragging out of it, up or down, starts a selection over lines. */
+  const watchDrag = (e: React.PointerEvent<HTMLTextAreaElement>, index: number) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const el = e.currentTarget;
+    // Shift and a click in another line selects from the cursor to there.
+    const from = latest.current.blocks.findIndex((x) => x.id === lastFocus.current);
+    const fromEl = refs.current.get(lastFocus.current ?? '');
+    if (e.shiftKey && from >= 0 && from !== index && fromEl && document.activeElement === fromEl) {
+      e.preventDefault();
+      const anchor = { index: from, offset: from < index ? fromEl.selectionStart : fromEl.selectionEnd };
+      drag.current = { anchor, x: e.clientX, y: e.clientY, once: true };
+      select(anchor, anchor);
+      return;
+    }
+    const move = (ev: PointerEvent) => {
+      if (!(ev.buttons & 1)) return end();
+      if (drag.current) {
+        drag.current.x = ev.clientX;
+        drag.current.y = ev.clientY;
+        const p = pointAt(ev.clientX, ev.clientY);
+        if (p && rangeRef.current) {
+          rangeRef.current = { a: drag.current.anchor, b: p };
+          showRange();
+        }
+        return;
+      }
+      if (!el.isConnected) return end();
+      const box = el.getBoundingClientRect();
+      if (ev.clientY >= box.top && ev.clientY <= box.bottom) return;
+      // Out of the line: the selection starts where the button went down.
+      const anchor = { index, offset: ev.clientY < box.top ? el.selectionEnd : el.selectionStart };
+      drag.current = { anchor, x: ev.clientX, y: ev.clientY };
+      select(anchor, anchor);
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      if (!drag.current) return;
+      drag.current = null;
+      readSelection();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+  };
+
+  const selectAll = () => {
+    const last = blocks.length - 1;
+    select({ index: 0, offset: 0 }, { index: last, offset: blocks[last].text.length });
+  };
+
+  useLayoutEffect(() => {
+    for (const el of refs.current.values()) fit(el);
+    // A format given to the selected lines keeps them selected.
+    if (selecting) showRange();
+    else applyPending();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks]);
+
   const activeId = inTitle ? null : (focusId ?? lastFocus.current);
-  const active = blocks.find((b) => b.id === activeId) ?? null;
+  const active = selecting ? null : (blocks.find((b) => b.id === activeId) ?? null);
+
+  /** The Select button: the line being written (or the whole note), to widen from there. */
+  const selectFromButton = () => {
+    const i = blocks.findIndex((b) => b.id === activeId);
+    if (i >= 0 && blocks[i].text) select({ index: i, offset: 0 }, { index: i, offset: blocks[i].text.length });
+    else selectAll();
+  };
+
+  const sel = range ? orderPoints(range.a, range.b) : null;
+  const selLines = sel ? blocks.slice(sel[0].index, sel[1].index + 1) : [];
+  const lastBlock = blocks[blocks.length - 1];
+  const allSelected =
+    !!sel && sel[0].index === 0 && sel[0].offset === 0 && sel[1].index === blocks.length - 1 && sel[1].offset === lastBlock.text.length;
+  const hasText = blocks.some((b) => b.text);
 
   const setType = (type: BlockType) => {
+    if (sel) return change(setTypeRange(blocks, sel[0].index, sel[1].index, type));
     if (!active) return;
     const next = active.type === type && type !== 'p' ? 'p' : type;
     patchBlock(active.id, { type: next, indent: isList(next) ? active.indent : 0 }, true);
   };
 
   const indent = (dir: 1 | -1) => {
+    if (sel) return change(indentRange(blocks, sel[0].index, sel[1].index, dir));
     const i = blocks.findIndex((b) => b.id === activeId);
     if (i < 0) return;
     const el = refs.current.get(blocks[i].id);
@@ -190,6 +444,7 @@ function NoteEditor({ note }: { note: Note }) {
   };
 
   const insertEmoji = (emoji: string) => {
+    if (selecting) return replaceSelection(emoji);
     const target = active ?? blocks[blocks.length - 1];
     const el = refs.current.get(target.id);
     const start = el?.selectionStart ?? target.text.length;
@@ -208,7 +463,14 @@ function NoteEditor({ note }: { note: Note }) {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a' && blocks.length > 1) {
       // Select all takes the whole note, not only this line.
       e.preventDefault();
-      setAllSelected(true);
+      selectAll();
+    } else if (e.shiftKey && e.key === 'ArrowDown' && el.selectionEnd === el.value.length && index < blocks.length - 1) {
+      // Shift and an arrow at the edge of a line carry the selection on into the next one.
+      e.preventDefault();
+      select({ index, offset: el.selectionStart }, { index: index + 1, offset: blocks[index + 1].text.length });
+    } else if (e.shiftKey && e.key === 'ArrowUp' && el.selectionStart === 0 && index > 0) {
+      e.preventDefault();
+      select({ index, offset: el.selectionEnd }, { index: index - 1, offset: 0 });
     } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const edit = splitBlock(blocks, index, el.selectionStart);
@@ -291,11 +553,11 @@ function NoteEditor({ note }: { note: Note }) {
           <button
             type="button"
             key={t.type}
-            className={`iconbtn${active?.type === t.type ? ' is-on' : ''}`}
+            className={`iconbtn${(sel ? selLines.every((b) => b.type === t.type) : active?.type === t.type) ? ' is-on' : ''}`}
             aria-label={t.label}
-            aria-pressed={active?.type === t.type}
+            aria-pressed={sel ? selLines.every((b) => b.type === t.type) : active?.type === t.type}
             title={t.label}
-            disabled={!active}
+            disabled={!active && !sel}
             {...keep}
             onClick={() => setType(t.type)}
           >
@@ -303,10 +565,10 @@ function NoteEditor({ note }: { note: Note }) {
           </button>
         ))}
         <span className="notebar-gap" />
-        <button type="button" className="iconbtn" aria-label="Indent less" title="Indent less" disabled={!active || !isList(active.type)} {...keep} onClick={() => indent(-1)}>
+        <button type="button" className="iconbtn" aria-label="Indent less" title="Indent less" disabled={sel ? !selLines.some((b) => isList(b.type)) : !active || !isList(active.type)} {...keep} onClick={() => indent(-1)}>
           <Icon name="outdent" />
         </button>
-        <button type="button" className="iconbtn" aria-label="Indent more" title="Indent more" disabled={!active || !isList(active.type)} {...keep} onClick={() => indent(1)}>
+        <button type="button" className="iconbtn" aria-label="Indent more" title="Indent more" disabled={sel ? !selLines.some((b) => isList(b.type)) : !active || !isList(active.type)} {...keep} onClick={() => indent(1)}>
           <Icon name="indent" />
         </button>
         <span className="notebar-gap" />
@@ -321,11 +583,23 @@ function NoteEditor({ note }: { note: Note }) {
         >
           <Icon name="emoji" />
         </button>
+        <button
+          type="button"
+          className={`iconbtn${selecting ? ' is-on' : ''}`}
+          aria-label="Select text"
+          title="Select text over several lines"
+          aria-pressed={selecting}
+          disabled={!hasText}
+          {...keep}
+          onClick={() => (selecting ? selectAll() : selectFromButton())}
+        >
+          <Icon name="select" />
+        </button>
         <span className="spacer" />
         <button
           type="button"
           className="btn btn-small"
-          disabled={!lineReady && !titleReady}
+          disabled={selecting || (!lineReady && !titleReady)}
           {...keep}
           onClick={() => {
             if (lineReady && active) setConverting(active);
@@ -367,59 +641,65 @@ function NoteEditor({ note }: { note: Note }) {
         }}
       />
 
-      <div className={`noteed-body${allSelected ? ' is-all' : ''}`}>
-        {allSelected && (
-          <textarea
-            ref={allRef}
-            className="noteed-all"
-            aria-label="The whole note, selected"
-            readOnly
-            value={noteToText(blocks)}
-            onBlur={() => setAllSelected(false)}
-            onCut={(e) => {
+      <div
+        ref={surface}
+        key={bodyKey}
+        className={`noteed-body${selecting ? ' is-selecting' : ''}${allSelected ? ' is-all' : ''}`}
+        contentEditable={selecting || undefined}
+        suppressContentEditableWarning
+        spellCheck={selecting ? false : undefined}
+        autoCorrect={selecting ? 'off' : undefined}
+        autoCapitalize={selecting ? 'off' : undefined}
+        aria-label={selecting ? 'Selected text in the note' : undefined}
+        {...(selecting && {
+          onCopy: (e: React.ClipboardEvent) => {
+            const r = rangeRef.current;
+            if (!r) return;
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', rangeText(latest.current.blocks, r.a, r.b));
+          },
+          onCut: (e: React.ClipboardEvent) => {
+            const r = rangeRef.current;
+            if (!r) return;
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', rangeText(latest.current.blocks, r.a, r.b));
+            replaceSelection('');
+          },
+          onPaste: (e: React.ClipboardEvent) => {
+            e.preventDefault();
+            replaceSelection(e.clipboardData.getData('text/plain'));
+          },
+          onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.key === 'Escape') {
               e.preventDefault();
-              e.clipboardData.setData('text/plain', noteToText(blocks));
-              replaceAll('');
-            }}
-            onPaste={(e) => {
+              leave(rangeRef.current?.b);
+            } else if (e.key === 'Tab') {
               e.preventDefault();
-              replaceAll(e.clipboardData.getData('text/plain'));
-            }}
-            onKeyDown={(e) => {
-              const mod = e.metaKey || e.ctrlKey;
-              if (mod && ['c', 'x', 'v'].includes(e.key.toLowerCase())) return; // copy, cut and paste above
-              if (mod && e.key.toLowerCase() === 'a') e.preventDefault();
-              else if (e.key === 'Backspace' || e.key === 'Delete') {
-                e.preventDefault();
-                replaceAll('');
-              } else if (e.key === 'Escape' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-                e.preventDefault();
-                leaveAll('start');
-              } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-                e.preventDefault();
-                leaveAll('end');
-              } else if (e.key.length === 1 && !mod && !e.altKey) {
-                // Typing replaces the selection, as in any editor.
-                e.preventDefault();
-                replaceAll(e.key);
-              }
-            }}
-          />
-        )}
+              indent(e.shiftKey ? -1 : 1);
+            }
+          },
+          onDragStart: (e: React.DragEvent) => e.preventDefault(),
+          onBlur: (e: React.FocusEvent) => {
+            if (!composing.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) leave();
+          },
+        })}
+      >
         {blocks.map((b, i) => {
           const linked = linkFor(b);
           const parent = linked ? parentOf(ix, linked) : null;
           return (
             <div
               key={b.id}
-              className={`nb nb-${b.type}${b.checked ? ' is-checked' : ''}${focusId === b.id ? ' is-focus' : ''}`}
+              className={`nb nb-${b.type}${b.checked ? ' is-checked' : ''}${focusId === b.id && !selecting ? ' is-focus' : ''}`}
               style={{ paddingLeft: b.indent * 24 }}
+              data-index={i}
             >
-              {b.type === 'bullet' && <span className="nb-mark" aria-hidden="true">{['•', '◦', '▪', '•'][b.indent]}</span>}
-              {b.type === 'number' && <span className="nb-mark nb-num" aria-hidden="true">{numbers[i]}.</span>}
+              {b.type === 'bullet' && <span className="nb-mark" aria-hidden="true" contentEditable={false}>{['•', '◦', '▪', '•'][b.indent]}</span>}
+              {b.type === 'number' && <span className="nb-mark nb-num" aria-hidden="true" contentEditable={false}>{numbers[i]}.</span>}
               {b.type === 'check' && (
                 <button
                   type="button"
+                  contentEditable={false}
                   className={`check nb-check${b.checked ? ' is-done' : ''}`}
                   role="checkbox"
                   aria-checked={b.checked}
@@ -429,44 +709,59 @@ function NoteEditor({ note }: { note: Note }) {
                   {b.checked && <Icon name="check" size={14} />}
                 </button>
               )}
-              <textarea
-                ref={(el) => {
-                  if (el) refs.current.set(b.id, el);
-                  else refs.current.delete(b.id);
-                }}
-                rows={1}
-                value={b.text}
-                aria-label={`Line ${i + 1}`}
-                placeholder={blocks.length === 1 ? 'Write anything. Start a line with - , 1. or [] for a list.' : undefined}
-                onFocus={() => {
-                  setFocusId(b.id);
-                  lastFocus.current = b.id;
-                  setInTitle(false);
-                }}
-                onBlur={() => setFocusId((f) => (f === b.id ? null : f))}
-                onChange={(e) => {
-                  const text = e.target.value;
-                  const sc = shortcut(b, text);
-                  if (sc) {
-                    change(blocks.map((x) => (x.id === b.id ? { ...x, ...sc } : x)), { id: b.id, caret: sc.text?.length ?? 0 });
-                  } else {
-                    change(blocks.map((x) => (x.id === b.id ? { ...x, text } : x)));
-                  }
-                }}
-                onKeyDown={(e) => onKey(e, i)}
-                onPaste={(e) => {
-                  const text = e.clipboardData.getData('text/plain');
-                  const el = e.currentTarget;
-                  const edit = pasteLines(blocks, i, el.selectionStart, el.selectionEnd, text);
-                  if (edit) {
-                    e.preventDefault();
-                    change(edit.blocks, edit.focus);
-                  }
-                }}
-              />
+              {selecting ? (
+                <div
+                  className="nb-text"
+                  style={{ minHeight: heights.current.get(b.id) }}
+                  ref={(el) => {
+                    if (el) texts.current.set(b.id, el);
+                    else texts.current.delete(b.id);
+                  }}
+                >
+                  {b.text}
+                </div>
+              ) : (
+                <textarea
+                  ref={(el) => {
+                    if (el) refs.current.set(b.id, el);
+                    else refs.current.delete(b.id);
+                  }}
+                  onPointerDown={(e) => watchDrag(e, i)}
+                  rows={1}
+                  value={b.text}
+                  aria-label={`Line ${i + 1}`}
+                  placeholder={blocks.length === 1 ? 'Write anything. Start a line with - , 1. or [] for a list.' : undefined}
+                  onFocus={() => {
+                    setFocusId(b.id);
+                    lastFocus.current = b.id;
+                    setInTitle(false);
+                  }}
+                  onBlur={() => setFocusId((f) => (f === b.id ? null : f))}
+                  onChange={(e) => {
+                    const text = e.target.value;
+                    const sc = shortcut(b, text);
+                    if (sc) {
+                      change(blocks.map((x) => (x.id === b.id ? { ...x, ...sc } : x)), { id: b.id, caret: sc.text?.length ?? 0 });
+                    } else {
+                      change(blocks.map((x) => (x.id === b.id ? { ...x, text } : x)));
+                    }
+                  }}
+                  onKeyDown={(e) => onKey(e, i)}
+                  onPaste={(e) => {
+                    const text = e.clipboardData.getData('text/plain');
+                    const el = e.currentTarget;
+                    const edit = pasteLines(blocks, i, el.selectionStart, el.selectionEnd, text);
+                    if (edit) {
+                      e.preventDefault();
+                      change(edit.blocks, edit.focus);
+                    }
+                  }}
+                />
+              )}
               {linked ? (
                 <button
                   type="button"
+                  contentEditable={false}
                   className={`nb-link${linked.status === 'done' ? ' is-done' : ''}`}
                   title={`Open ${linked.title}`}
                   onClick={() => openItem(linked.id)}
@@ -477,7 +772,7 @@ function NoteEditor({ note }: { note: Note }) {
                   </span>
                 </button>
               ) : (
-                b.text.trim() && (
+                b.text.trim() && !selecting && (
                   <button
                     type="button"
                     className="nb-make"
@@ -493,20 +788,24 @@ function NoteEditor({ note }: { note: Note }) {
             </div>
           );
         })}
-        <button
-          type="button"
-          className="noteed-tail"
-          aria-label="Add a line at the end"
-          onClick={() => {
-            const last = blocks[blocks.length - 1];
-            if (last.text === '') {
-              refs.current.get(last.id)?.focus();
-              return;
-            }
-            const b = newBlock(isList(last.type) ? last.type : 'p', '', last.indent);
-            change([...blocks, b], { id: b.id, caret: 0 });
-          }}
-        />
+        {selecting ? (
+          <div className="noteed-tail" contentEditable={false} />
+        ) : (
+          <button
+            type="button"
+            className="noteed-tail"
+            aria-label="Add a line at the end"
+            onClick={() => {
+              const last = blocks[blocks.length - 1];
+              if (last.text === '') {
+                refs.current.get(last.id)?.focus();
+                return;
+              }
+              const b = newBlock(isList(last.type) ? last.type : 'p', '', last.indent);
+              change([...blocks, b], { id: b.id, caret: 0 });
+            }}
+          />
+        )}
       </div>
 
       {emojiAnchor && (
