@@ -772,7 +772,11 @@ function NoteEditor({ note }: { note: Note }) {
                   </span>
                 </button>
               ) : (
-                b.text.trim() && !selecting && (
+                b.text.trim() &&
+                (selecting ? (
+                  // Keeps the button's room, so the text wraps exactly as in the field.
+                  <span className="nb-make" aria-hidden="true" contentEditable={false} />
+                ) : (
                   <button
                     type="button"
                     className="nb-make"
@@ -783,7 +787,7 @@ function NoteEditor({ note }: { note: Note }) {
                   >
                     <Icon name="pyramid" size={15} />
                   </button>
-                )
+                ))
               )}
             </div>
           );

@@ -847,14 +847,38 @@ test.describe('selecting over several lines in a note', () => {
     expect(await texts(page)).toEqual(['Alpha oneé!', 'Charlie three', 'Delta four']);
   });
 
-  test('the selected text looks the same as the lines it stands in for', async ({ page }) => {
+  test('the selected text looks the same as the lines it stands in for, and wraps the same', async ({ page }) => {
     const lines = await fourLines(page);
-    const before = await lines.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    // A long line that wraps, as in a real note, so a change in width would show as other wrapping.
+    await lines.nth(3).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('I believe we are in the right place with the global procurement and have improved the collaboration across divisions, and the focus for next year is clear.');
+    await expect(lines).toHaveCount(5);
+    // Where each line sits, how wide its text is, and how many rows of text it takes.
+    const measure = (sel: string) =>
+      page.locator(sel).evaluateAll((els) =>
+        els.map((el) => {
+          const box = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          const line = parseFloat(cs.lineHeight);
+          const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+          let textHeight: number;
+          if (el instanceof HTMLTextAreaElement) textHeight = el.scrollHeight - pad;
+          else {
+            const r = document.createRange();
+            r.selectNodeContents(el);
+            textHeight = r.getBoundingClientRect().height;
+          }
+          return { top: Math.round(box.top), left: Math.round(box.left), width: Math.round(box.width), rows: Math.round(textHeight / line) };
+        }),
+      );
+    const before = await measure('.noteed-body .nb textarea');
+    expect(before[4].rows, 'the long line wraps').toBeGreaterThan(1);
     await lines.nth(0).click();
     await page.getByRole('button', { name: 'Select text' }).click();
     await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
-    const during = await page.locator('.noteed-body .nb-text').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-    expect(during.map((t, i) => Math.abs(t - before[i]))).toEqual([0, 0, 0, 0]);
+    expect(await measure('.noteed-body .nb-text')).toEqual(before);
   });
 });
 
