@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TPMos</title>
+    <meta name="description" content="A personal pyramid from life goal to today's tasks." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="TPMos" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <script>
+      // Pick light or dark before the first paint, so a dark setting never flashes white.
+      try {
+        var s = JSON.parse(localStorage.getItem('lifeos.settings') || '{}');
+        var dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        // Amber in a copy saved before the Klar design was the old default; see readSettings.
+        var oldDefault = s.accent === 'amber' && 'expressiveHeadings' in s;
+        document.documentElement.dataset.accent = !s.accent || oldDefault ? 'blue' : s.accent;
+      } catch (e) {
+        document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+    </script>
+    <script type="module" crossorigin src="./assets/index-C9u6KrQ9.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D2YNJs4D.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
