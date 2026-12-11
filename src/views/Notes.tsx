@@ -50,21 +50,27 @@ function when(iso: string) {
   return relativeDate(toDay(d));
 }
 
+/** Extra height for each text box, taken back by its margin (see .nb textarea and .noteed-title). */
+const SPARE = 1;
+
 /**
- * Grows or shrinks a text box to fit what is typed in it. To measure, the box is made one row
- * tall for a moment; the page gets shorter then, and a page scrolled near its end is pulled up.
- * So the scroll of every box around it is put back before anything is drawn.
+ * Grows or shrinks a text box to fit what is typed in it.
+ *
+ * To measure, the box is made one row tall for a moment. The box around it is held at its
+ * height meanwhile, so the page never gets shorter: a shorter page pulls a page scrolled near its
+ * end up, and putting it back after can land a pixel off. The box also gets a pixel more than its
+ * text needs: scrollHeight is rounded to whole pixels, and where it is rounded down (Safari) the
+ * box was a fraction too short, so each click moved the text a little to show the cursor.
  */
 function fit(el: HTMLTextAreaElement | null) {
   if (!el) return;
-  const scrolled: [Element, number][] = [];
-  for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop) scrolled.push([p, p.scrollTop]);
-  const page = document.scrollingElement;
-  const pageTop = page?.scrollTop ?? 0;
+  const holder = el.parentElement;
+  const held = holder?.style.minHeight ?? '';
+  if (holder) holder.style.minHeight = `${holder.getBoundingClientRect().height}px`;
   el.style.height = 'auto';
-  el.style.height = `${el.scrollHeight}px`;
-  for (const [p, top] of scrolled) if (p.scrollTop !== top) p.scrollTop = top;
-  if (page && page.scrollTop !== pageTop) page.scrollTop = pageTop;
+  el.style.height = `${el.scrollHeight + SPARE}px`;
+  el.scrollTop = 0;
+  if (holder) holder.style.minHeight = held;
 }
 
 function NoteEditor({ note }: { note: Note }) {
@@ -260,7 +266,7 @@ function NoteEditor({ note }: { note: Note }) {
   const select = (a: NotePoint, b: NotePoint) => {
     if (!selecting) {
       heights.current.clear();
-      for (const [id, el] of refs.current) heights.current.set(id, el.offsetHeight);
+      for (const [id, el] of refs.current) heights.current.set(id, el.offsetHeight - SPARE);
     }
     rangeRef.current = { a, b };
     setRange({ a, b });

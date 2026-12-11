@@ -949,7 +949,8 @@ test.describe('Klar design', () => {
     const title = page.locator('.noteed-title');
     const one = (await title.boundingBox())!.height;
     await title.fill('A very long title for the weekly sync with the customer team and everyone else');
-    expect((await title.boundingBox())!.height).toBeGreaterThan(one * 1.5);
+    // At least one more row (a row is 27.5px; the box also has a pixel to spare).
+    expect((await title.boundingBox())!.height).toBeGreaterThan(one + 20);
     await expectNoSidewaysScroll(page);
   });
 });

@@ -2589,7 +2589,8 @@ kbd {
 }
 
 .noteed-title {
-  margin: 18px 24px 4px;
+  /* The bottom is a pixel less for the pixel to spare that fit() gives the box. */
+  margin: 18px 24px 3px;
   padding: 0;
   border: 0;
   background: none;
@@ -2657,6 +2658,12 @@ kbd {
 /* An empty line keeps its height. */
 .nb-text:empty::before {
   content: '\200b';
+}
+
+/* fit() makes each line a pixel taller than its text, so it never scrolls inside itself to show
+   the cursor; this takes that pixel back, so the lines sit exactly where they would. */
+.nb textarea {
+  margin-bottom: -1px;
 }
 
 .nb textarea::placeholder {
