@@ -826,6 +826,27 @@ test.describe('selecting over several lines in a note', () => {
     await expectNoSidewaysScroll(page);
   });
 
+  test('a composed character (a dead key, or an Asian keyboard) replaces the selection and is kept', async ({ page, browserName }) => {
+    test.skip(isPhone(page) || browserName !== 'chromium', 'composition is driven through Chromium');
+    const lines = await fourLines(page);
+    await lines.nth(0).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+    // The composition is not interrupted: a real keyboard would lose it if the focus moved now.
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    await expect(page.locator('.noteed-body')).toBeFocused();
+    await cdp.send('Input.imeSetComposition', { text: 'é', selectionStart: 1, selectionEnd: 1 });
+    await cdp.send('Input.insertText', { text: 'é' });
+    await expect(page.locator('.noteed-body')).not.toHaveClass(/is-selecting/);
+    expect(await texts(page)).toEqual(['Alpha oneé', 'Charlie three', 'Delta four']);
+    // Writing goes on after it, in the line.
+    await page.keyboard.type('!');
+    expect(await texts(page)).toEqual(['Alpha oneé!', 'Charlie three', 'Delta four']);
+  });
+
   test('the selected text looks the same as the lines it stands in for', async ({ page }) => {
     const lines = await fourLines(page);
     const before = await lines.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));

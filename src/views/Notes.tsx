@@ -80,6 +80,10 @@ function NoteEditor({ note }: { note: Note }) {
   const [selecting, setSelecting] = useState(false);
   const [range, setRange] = useState<{ a: NotePoint; b: NotePoint } | null>(null);
   const rangeRef = useRef<{ a: NotePoint; b: NotePoint } | null>(null);
+  /** The selection when a composed character or word began (dead keys, Asian keyboards). */
+  const composing = useRef<{ a: NotePoint; b: NotePoint } | null>(null);
+  /** Changed after a composition, which the browser writes into the text itself. */
+  const [bodyKey, setBodyKey] = useState(0);
   /** A selection being dragged out with the mouse, from where the button went down. */
   const drag = useRef<{ anchor: NotePoint; x: number; y: number; once?: boolean } | null>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -309,28 +313,41 @@ function NoteEditor({ note }: { note: Note }) {
     const body = surface.current;
     if (!selecting || !body) return;
     const onChange = () => {
-      if (!drag.current) readSelection();
+      if (!drag.current && !composing.current) readSelection();
     };
     // The browser would change the text itself; the lines are changed here instead.
     const onInput = (e: InputEvent) => {
       const t = e.inputType;
-      if (t === 'insertCompositionText') return;
+      if (composing.current || e.isComposing || t.includes('Composition')) return;
       e.preventDefault();
       if (t === 'insertParagraph' || t === 'insertLineBreak') replaceSelection('', true);
       else if (t.startsWith('delete')) {
         if (t !== 'deleteByCut' && t !== 'deleteByDrag') replaceSelection('');
       } else if (t.startsWith('insert')) replaceSelection(e.data ?? e.dataTransfer?.getData('text/plain') ?? '');
     };
-    // Keyboards that compose words (on Android, for example) cannot be stopped: the selection
-    // goes, and the word is written in the line.
-    const onCompose = () => replaceSelection('');
+    // A composed character (a dead key such as ´ then e) or word (Chinese, Japanese, Android
+    // keyboards) cannot be stopped, so the browser writes it into the text. When it is done, what
+    // it wrote replaces the selection in the lines, and the text the browser changed is rebuilt.
+    const onComposeStart = () => {
+      composing.current = rangeRef.current;
+    };
+    const onComposeEnd = (e: CompositionEvent) => {
+      const r = composing.current;
+      composing.current = null;
+      if (!r) return;
+      rangeRef.current = r;
+      setBodyKey((k) => k + 1);
+      replaceSelection(e.data ?? '');
+    };
     document.addEventListener('selectionchange', onChange);
     body.addEventListener('beforeinput', onInput);
-    body.addEventListener('compositionstart', onCompose);
+    body.addEventListener('compositionstart', onComposeStart);
+    body.addEventListener('compositionend', onComposeEnd);
     return () => {
       document.removeEventListener('selectionchange', onChange);
       body.removeEventListener('beforeinput', onInput);
-      body.removeEventListener('compositionstart', onCompose);
+      body.removeEventListener('compositionstart', onComposeStart);
+      body.removeEventListener('compositionend', onComposeEnd);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selecting]);
@@ -626,6 +643,7 @@ function NoteEditor({ note }: { note: Note }) {
 
       <div
         ref={surface}
+        key={bodyKey}
         className={`noteed-body${selecting ? ' is-selecting' : ''}${allSelected ? ' is-all' : ''}`}
         contentEditable={selecting || undefined}
         suppressContentEditableWarning
@@ -662,7 +680,7 @@ function NoteEditor({ note }: { note: Note }) {
           },
           onDragStart: (e: React.DragEvent) => e.preventDefault(),
           onBlur: (e: React.FocusEvent) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) leave();
+            if (!composing.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) leave();
           },
         })}
       >
