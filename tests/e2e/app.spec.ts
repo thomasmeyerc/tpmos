@@ -581,6 +581,38 @@ test.describe('pyramid on a narrow screen', () => {
     await expectNoSidewaysScroll(page);
   });
 
+  test('a long title wraps onto more lines and is shown in full, in the Pyramid and in To do', async ({ page }) => {
+    const long = 'Send the survey summary to the team and follow up with every country manager before Friday';
+    await openWithSample(page);
+    await goTo(page, 'Pyramid');
+    await page.getByPlaceholder('Search the pyramid').fill('Send the survey');
+    await page.locator('.tree .trow-title', { hasText: 'Send the survey summary' }).click();
+    const field = page.locator('.detail .detail-title');
+    await field.fill(long);
+    await field.press('Enter');
+    await page.getByRole('button', { name: 'Close details' }).click();
+    await page.getByPlaceholder('Search the pyramid').fill('country manager');
+
+    const fits = (sel: string) =>
+      page.locator(sel, { hasText: 'follow up with every country manager' }).first().evaluate((el) => {
+        const span = el.querySelector('span')!;
+        const r = span.getBoundingClientRect();
+        const line = parseFloat(getComputedStyle(span).lineHeight) || 20;
+        return { clipped: span.scrollWidth > span.clientWidth + 1, lines: Math.round(r.height / line), text: span.textContent };
+      });
+
+    const tree = await fits('.tree .trow-title');
+    expect(tree.text).toBe(long);
+    expect(tree.clipped, 'the title is cut off in the Pyramid').toBe(false);
+    if (isPhone(page)) expect(tree.lines, 'the title wraps on a phone').toBeGreaterThan(1);
+
+    await goTo(page, 'To do');
+    const todo = await fits('.view .row-title');
+    expect(todo.clipped, 'the title is cut off in To do').toBe(false);
+    if (isPhone(page)) expect(todo.lines, 'the title wraps on a phone').toBeGreaterThan(1);
+    await expectNoSidewaysScroll(page);
+  });
+
   test('when rows are too wide to fit, the list scrolls sideways and the page does not', async ({ page }) => {
     test.skip(!isPhone(page), 'phone only');
     await openWithSample(page);
