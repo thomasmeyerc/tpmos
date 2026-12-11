@@ -530,12 +530,11 @@ h2 {
   min-width: 0;
 }
 
+/* A long title wraps onto more lines instead of being cut off, so it can always be read. */
 .row-title > span,
 .trow-title > span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .row-title .icon,
@@ -917,6 +916,8 @@ h2 {
   align-items: center;
   gap: 8px;
   min-height: 40px;
+  padding-top: 4px;
+  padding-bottom: 4px;
   padding-right: 6px;
   border-radius: 8px;
   cursor: pointer;
