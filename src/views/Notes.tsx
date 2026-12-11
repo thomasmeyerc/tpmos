@@ -50,11 +50,21 @@ function when(iso: string) {
   return relativeDate(toDay(d));
 }
 
-/** Grows a text box to fit what is typed in it. */
+/**
+ * Grows or shrinks a text box to fit what is typed in it. To measure, the box is made one row
+ * tall for a moment; the page gets shorter then, and a page scrolled near its end is pulled up.
+ * So the scroll of every box around it is put back before anything is drawn.
+ */
 function fit(el: HTMLTextAreaElement | null) {
   if (!el) return;
+  const scrolled: [Element, number][] = [];
+  for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop) scrolled.push([p, p.scrollTop]);
+  const page = document.scrollingElement;
+  const pageTop = page?.scrollTop ?? 0;
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
+  for (const [p, top] of scrolled) if (p.scrollTop !== top) p.scrollTop = top;
+  if (page && page.scrollTop !== pageTop) page.scrollTop = pageTop;
 }
 
 function NoteEditor({ note }: { note: Note }) {
