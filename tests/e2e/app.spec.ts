@@ -719,6 +719,124 @@ test.describe('copying a note', () => {
   });
 });
 
+test.describe('selecting over several lines in a note', () => {
+  test.beforeEach(async ({ context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  });
+
+  const LINES = ['Alpha one', 'Bravo two', 'Charlie three', 'Delta four'];
+
+  /** A new note with four known lines. */
+  async function fourLines(page: import('@playwright/test').Page) {
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    if (await page.locator('.noteed-back').isVisible()) await page.locator('.noteed-back').click();
+    await page.getByRole('button', { name: /New note/ }).filter({ visible: true }).first().click();
+    await page.getByLabel('Line 1').click();
+    for (const [i, line] of LINES.entries()) {
+      if (i) await page.keyboard.press('Enter');
+      await page.keyboard.type(line);
+    }
+    const lines = page.locator('.noteed-body .nb textarea');
+    await expect(lines).toHaveCount(4);
+    return lines;
+  }
+  const texts = (page: import('@playwright/test').Page) => page.locator('.noteed-body .nb textarea').evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
+  const selected = (page: import('@playwright/test').Page) => page.evaluate(() => document.getSelection()?.toString() ?? '');
+
+  test('dragging with the mouse from one line into another selects across them, and copy and delete work on it', async ({ page }) => {
+    test.skip(isPhone(page), 'a mouse drag');
+    const lines = await fourLines(page);
+    const a = (await lines.nth(0).boundingBox())!;
+    const c = (await lines.nth(2).boundingBox())!;
+    await page.mouse.move(a.x + 20, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 30, a.y + a.height + 6, { steps: 4 });
+    await page.mouse.move(c.x + 30, c.y + c.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    const sel = await selected(page);
+    expect(sel).toContain('Bravo two');
+    expect(sel).not.toContain('Alpha');
+    expect(sel).not.toContain('Delta');
+
+    await page.keyboard.press('ControlOrMeta+c');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.split('\n')).toHaveLength(3);
+    expect(copied.split('\n')[1]).toBe('Bravo two');
+
+    await page.keyboard.press('Backspace');
+    await expect(page.locator('.noteed-body')).not.toHaveClass(/is-selecting/);
+    const after = await texts(page);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toMatch(/^Al.*three$/);
+    expect(after[1]).toBe('Delta four');
+    // Writing goes on where the selection was.
+    await page.keyboard.type('|');
+    expect((await texts(page))[0]).toMatch(/^Al.*\|.*three$/);
+  });
+
+  test('Shift and a click, or Shift and an arrow, select from the cursor into other lines', async ({ page }) => {
+    test.skip(isPhone(page), 'keyboard and mouse');
+    const lines = await fourLines(page);
+    await lines.nth(0).click();
+    await page.keyboard.press('End');
+    const c = (await lines.nth(2).boundingBox())!;
+    await page.keyboard.down('Shift');
+    await page.mouse.click(c.x + c.width - 40, c.y + c.height / 2);
+    await page.keyboard.up('Shift');
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    expect(await selected(page)).toMatch(/Bravo two\s+Charlie three$/);
+    await page.keyboard.type('X');
+    expect(await texts(page)).toEqual(['Alpha oneX', 'Delta four']);
+
+    // Shift and the down arrow at the end of a line carries the selection into the next line.
+    const left = page.locator('.noteed-body .nb textarea');
+    await left.nth(0).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    await page.keyboard.press('ControlOrMeta+x');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('\nDelta four');
+    expect(await texts(page)).toEqual(['Alpha oneX']);
+  });
+
+  test('the Select button selects a line to widen, and formats apply to every selected line', async ({ page }) => {
+    const lines = await fourLines(page);
+    await lines.nth(1).click();
+    await page.getByRole('button', { name: 'Select text' }).click();
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    expect(await selected(page)).toBe('Bravo two');
+    // Widen it the way the handles on a phone do.
+    await page.evaluate(() => {
+      const t = document.querySelectorAll('.noteed-body .nb-text')[2].firstChild!;
+      document.getSelection()!.extend(t, 7);
+    });
+    await expect.poll(() => selected(page)).toMatch(/^Bravo two\s+Charlie$/);
+    await page.getByRole('button', { name: 'Bulleted list' }).click();
+    await expect(page.locator('.noteed-body .nb-bullet')).toHaveCount(2);
+    // Still selected after the format, so more can be done with it.
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    expect(await selected(page)).toMatch(/^Bravo two\s+Charlie$/);
+    // A tap in the text puts the cursor there and the lines are fields again.
+    await page.locator('.noteed-body .nb-text').nth(3).click();
+    await expect(page.locator('.noteed-body')).not.toHaveClass(/is-selecting/);
+    await expect(page.locator('.noteed-body .nb textarea').nth(3)).toBeFocused();
+    expect(await texts(page)).toEqual(LINES);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('the selected text looks the same as the lines it stands in for', async ({ page }) => {
+    const lines = await fourLines(page);
+    const before = await lines.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    await lines.nth(0).click();
+    await page.getByRole('button', { name: 'Select text' }).click();
+    await expect(page.locator('.noteed-body')).toHaveClass(/is-selecting/);
+    const during = await page.locator('.noteed-body .nb-text').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(during.map((t, i) => Math.abs(t - before[i]))).toEqual([0, 0, 0, 0]);
+  });
+});
+
 test.describe('date format', () => {
   test('date fields write dates as dd/mm/yyyy, or in the format chosen in Settings', async ({ page }) => {
     await openWithSample(page);

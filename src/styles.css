@@ -2611,31 +2611,18 @@ kbd {
   padding: 8px 24px 0;
 }
 
-/* Holds the whole note as text while every line is selected; the lines show the selection. */
-.noteed-all {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  resize: none;
-  pointer-events: none;
+/* Selecting over several lines: the lines are shown as text the browser can select across.
+   They look exactly like the fields they stand in for. */
+.noteed-body.is-selecting {
+  outline: none;
+  caret-color: transparent;
 }
 
-/* One continuous selection over all the lines (the empty space below them is the tail). */
-.noteed-body.is-all::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: 18px;
-  right: 18px;
-  bottom: 80px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--series) 22%, transparent);
-  pointer-events: none;
+/* Only the text is selected, not the item links or the tick boxes beside it. */
+.noteed-body.is-selecting .nb-link,
+.noteed-body.is-selecting .nb-check {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .nb {
@@ -2646,7 +2633,8 @@ kbd {
   border-radius: 6px;
 }
 
-.nb textarea {
+.nb textarea,
+.nb-text {
   font-family: var(--note-font);
   flex: 1 1 50%;
   min-width: 0;
@@ -2659,11 +2647,24 @@ kbd {
   outline: none;
 }
 
+.nb-text {
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  cursor: text;
+}
+
+/* An empty line keeps its height. */
+.nb-text:empty::before {
+  content: '\200b';
+}
+
 .nb textarea::placeholder {
   color: var(--ink-3);
 }
 
-.nb-h textarea {
+.nb-h textarea,
+.nb-h .nb-text {
   padding-top: 14px;
   font: 650 calc(19px * var(--ts))/1.3 var(--display);
   letter-spacing: -0.01em;
@@ -2671,6 +2672,8 @@ kbd {
 
 .nb-mark {
   flex: none;
+  user-select: none;
+  -webkit-user-select: none;
   min-width: 14px;
   padding-top: 4px;
   line-height: 1.5;
@@ -2687,7 +2690,8 @@ kbd {
   margin-top: 6px;
 }
 
-.nb.is-checked textarea {
+.nb.is-checked textarea,
+.nb.is-checked .nb-text {
   color: var(--ink-3);
   text-decoration: line-through;
 }
@@ -2831,7 +2835,8 @@ kbd {
     flex-wrap: wrap;
   }
 
-  .nb:has(.nb-link) textarea {
+  .nb:has(.nb-link) textarea,
+  .nb:has(.nb-link) .nb-text {
     flex-basis: calc(100% - 40px);
   }
 
@@ -3709,7 +3714,8 @@ kbd {
   gap: 14px;
 }
 
-:root[data-density="compact"] .nb textarea {
+:root[data-density="compact"] .nb textarea,
+:root[data-density="compact"] .nb-text {
   padding: 2px 0;
 }
 
@@ -3745,7 +3751,8 @@ kbd {
   /* iOS zooms the page when a focused field has text smaller than 16px. */
   input,
   select,
-  textarea:not(.detail-title):not(.noteed-title) {
+  textarea:not(.detail-title):not(.noteed-title),
+  .nb-text {
     font-size: max(16px, calc(16px * var(--ts))) !important;
   }
 

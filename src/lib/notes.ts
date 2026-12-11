@@ -107,6 +107,86 @@ export function indentBlock(blocks: NoteBlock[], index: number, dir: 1 | -1): No
   return indent === cur.indent ? blocks : replace(blocks, index, [{ ...cur, indent }]);
 }
 
+/** A place in a note: a line and a character in it. */
+export interface NotePoint {
+  index: number;
+  offset: number;
+}
+
+/** A selection that runs over several lines, from its first point to its last. */
+export function orderPoints(a: NotePoint, b: NotePoint): [NotePoint, NotePoint] {
+  return a.index < b.index || (a.index === b.index && a.offset <= b.offset) ? [a, b] : [b, a];
+}
+
+const clampPoint = (blocks: NoteBlock[], p: NotePoint): NotePoint => {
+  const index = Math.max(0, Math.min(blocks.length - 1, p.index));
+  return { index, offset: Math.max(0, Math.min(blocks[index].text.length, p.offset)) };
+};
+
+/**
+ * The selected part of a note as plain text, for copying. Whole lines keep their list markers,
+ * as in noteToText; a line the selection starts inside is copied without its marker.
+ */
+export function rangeText(blocks: NoteBlock[], a: NotePoint, b: NotePoint): string {
+  const [from, to] = orderPoints(clampPoint(blocks, a), clampPoint(blocks, b));
+  if (from.index === to.index) return blocks[from.index].text.slice(from.offset, to.offset);
+  const numbers = numbering(blocks);
+  const lines: string[] = [];
+  for (let i = from.index; i <= to.index; i++) {
+    const blk = blocks[i];
+    const text = blk.text.slice(i === from.index ? from.offset : 0, i === to.index ? to.offset : undefined);
+    if (i === from.index && from.offset > 0) {
+      lines.push(text);
+      continue;
+    }
+    const pad = '  '.repeat(blk.indent);
+    if (blk.type === 'bullet') lines.push(`${pad}• ${text}`);
+    else if (blk.type === 'number') lines.push(`${pad}${numbers[i]}. ${text}`);
+    else if (blk.type === 'check') lines.push(`${pad}[${blk.checked ? 'x' : ' '}] ${text}`);
+    else lines.push(text);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Replaces a selection that may run over several lines with text, as typing, deleting, cutting
+ * or pasting over it does in any editor. The line the selection starts in keeps its kind and
+ * gets what is left of the last line; the lines in between go. Pasted lines become lines.
+ */
+export function replaceRange(blocks: NoteBlock[], a: NotePoint, b: NotePoint, text: string): Edit {
+  const [from, to] = orderPoints(clampPoint(blocks, a), clampPoint(blocks, b));
+  const first = blocks[from.index];
+  const last = blocks[to.index];
+  const before = first.text.slice(0, from.offset);
+  const merged: NoteBlock = { ...first, text: before + last.text.slice(to.offset), itemId: first.itemId ?? last.itemId };
+  const out = [...blocks];
+  out.splice(from.index, to.index - from.index + 1, merged);
+  const lines = text.replace(/\r\n?/g, '\n');
+  if (lines.includes('\n')) {
+    const pasted = pasteLines(out, from.index, before.length, before.length, lines);
+    if (pasted) return pasted;
+  }
+  if (!lines) return { blocks: out, focus: { id: merged.id, caret: before.length } };
+  out[from.index] = { ...merged, text: before + lines + merged.text.slice(before.length) };
+  return { blocks: out, focus: { id: merged.id, caret: before.length + lines.length } };
+}
+
+/** Gives every line from one index to another a kind; if they all have it already, they become text. */
+export function setTypeRange(blocks: NoteBlock[], fromIndex: number, toIndex: number, type: BlockType): NoteBlock[] {
+  const lo = Math.min(fromIndex, toIndex);
+  const hi = Math.max(fromIndex, toIndex);
+  const all = blocks.slice(lo, hi + 1).every((b) => b.type === type);
+  const next = all && type !== 'p' ? 'p' : type;
+  return blocks.map((b, i) => (i < lo || i > hi ? b : { ...b, type: next, indent: isList(next) ? b.indent : 0 }));
+}
+
+/** Indents every list line from one index to another one step in or out. */
+export function indentRange(blocks: NoteBlock[], fromIndex: number, toIndex: number, dir: 1 | -1): NoteBlock[] {
+  let out = blocks;
+  for (let i = Math.min(fromIndex, toIndex); i <= Math.max(fromIndex, toIndex); i++) out = indentBlock(out, i, dir);
+  return out;
+}
+
 /** The number shown in front of each numbered line; it restarts after anything else. */
 export function numbering(blocks: NoteBlock[]): number[] {
   const counters: number[] = [];
