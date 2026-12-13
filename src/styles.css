@@ -4652,6 +4652,11 @@ kbd {
   font-weight: 700;
 }
 
+/* A day with nothing kept still shows its ring, so it does not look like a day with nothing due. */
+.hweek .ring-track {
+  stroke: var(--line);
+}
+
 .hweek-day.is-today .ring-track {
   stroke: var(--line-strong);
 }

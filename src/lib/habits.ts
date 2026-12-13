@@ -220,7 +220,8 @@ export function expectedOn(item: Item, day: Day): boolean {
 
 /**
  * For each day, how many of the daily and weekday habits were expected and how many were kept.
- * Weekly and monthly habits have no single day, so they are left out.
+ * A habit ticked on a day it was not expected (a weekday habit at the weekend) still counts for
+ * that day, as one more kept. Weekly and monthly habits have no single day, so they are left out.
  */
 export function dayScores(items: Item[], logs: Iterable<LogEntry>, days: Day[]): Map<Day, { due: number; kept: number }> {
   const list = [...logs];
@@ -230,9 +231,11 @@ export function dayScores(items: Item[], logs: Iterable<LogEntry>, days: Day[]):
     let due = 0;
     let kept = 0;
     for (const h of items) {
-      if (!expectedOn(h, day)) continue;
+      if (h.repeat !== 'daily' && h.repeat !== 'weekdays') continue;
+      const ticked = done.get(h.id)!.has(day);
+      if (!ticked && !expectedOn(h, day)) continue;
       due++;
-      if (done.get(h.id)!.has(day)) kept++;
+      if (ticked) kept++;
     }
     out.set(day, { due, kept });
   }
