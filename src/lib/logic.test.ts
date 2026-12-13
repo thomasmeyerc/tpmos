@@ -1057,6 +1057,19 @@ describe('ticking habits on earlier days', () => {
     expect(s.get('2026-11-30')).toEqual({ due: 0, kept: 0 }); // before they existed
   });
 
+  it('counts a weekday habit ticked at the weekend on that day', () => {
+    const { store } = device(Date.parse('2026-12-13T09:00:00'));
+    const made = { createdAt: '2026-12-01T08:00:00.000Z' };
+    store.createItem({ title: 'Train', parentId: null, kind: 'task', repeat: 'daily', ...made });
+    const b = store.createItem({ title: 'No sugar', parentId: null, kind: 'task', repeat: 'weekdays', ...made });
+    const c = store.createItem({ title: 'One plate', parentId: null, kind: 'task', repeat: 'weekdays', ...made });
+    const w = store.createItem({ title: 'Weekly', parentId: null, kind: 'task', repeat: 'weekly', ...made });
+    for (const id of [b.id, c.id, w.id]) store.setHabitDay(id, '2026-12-12', true);
+    const s = dayScores([...store.ix.byId.values()], store.logs.values(), ['2026-12-12', '2026-12-06']);
+    expect(s.get('2026-12-12')).toEqual({ due: 3, kept: 2 }); // Saturday: two of three, not 0 of 1
+    expect(s.get('2026-12-06')).toEqual({ due: 1, kept: 0 }); // a weekend without ticks: only the daily one
+  });
+
   it('shades the rest of a kept week for a weekly habit', () => {
     const { store } = device(Date.parse('2026-12-09T09:00:00'));
     const w = store.createItem({ title: 'Plan', parentId: null, kind: 'task', repeat: 'weekly', createdAt: '2026-11-01T08:00:00.000Z' });
