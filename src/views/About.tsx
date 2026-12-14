@@ -25,7 +25,7 @@ const ROUTINE: { icon: string; title: string; text: string }[] = [
   {
     icon: 'todo',
     title: 'Every day: To do',
-    text: 'Start here. One list of everything you have to do: tasks for your goals and chores. What is planned or due today or earlier sits on top, marked in the same colour as the number on To do in the menu; the other dated tasks follow, earliest first. Switch between All, Goals and Chores above the list. What you type at the top becomes a chore; under Goals it becomes a task you give a place in the pyramid. Under each goal task you see the item right above it. Habits are not here.',
+    text: 'Start here. One list of everything you have to do: tasks for your goals and chores. What is due today or earlier sits on top, then what is planned for today or earlier, marked in the same colour as the number on To do in the menu; the other dated tasks follow, earliest first. Switch between All, Goals and Chores above the list. What you type at the top becomes a chore; under Goals it becomes a task you give a place in the pyramid. Under each goal task you see the item right above it. Habits are not here.',
   },
   {
     icon: 'habit',
