@@ -83,3 +83,16 @@ test.describe('Notes, lines and title fit their text', () => {
     for (const b of lines) expect(b.margin).toBe(-1);
   });
 });
+
+test.describe('Notes, Safari scroll anchoring', () => {
+  test('the page does not anchor its scroll while a note is open', async ({ page }) => {
+    // Safari moved the page by a pixel or two on each click in a note, through scroll anchoring.
+    // Chromium does not show it, so the test checks that anchoring is off where notes are edited.
+    await openWithSample(page);
+    await goTo(page, 'Notes');
+    if (await page.locator('.noteed-back').isVisible()) await page.locator('.noteed-back').click();
+    await page.getByRole('button', { name: /New note/ }).filter({ visible: true }).first().click();
+    await expect(page.locator('.noteed-title')).toBeVisible();
+    expect(await page.locator('.main').evaluate((el) => getComputedStyle(el).overflowAnchor)).toBe('none');
+  });
+});

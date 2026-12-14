@@ -2547,6 +2547,14 @@ kbd {
   overflow: visible;
 }
 
+/* Safari keeps the page still when something above what you look at changes size (scroll
+   anchoring). Each line is sized to its text by making it one row tall for a moment, and Safari
+   answered every such moment by moving the page a pixel or two, so every click in a note moved
+   it. The note editor keeps the page where it is itself, so Safari need not. */
+.main:has(.notes-editor) {
+  overflow-anchor: none;
+}
+
 .noteed {
   display: flex;
   flex-direction: column;
