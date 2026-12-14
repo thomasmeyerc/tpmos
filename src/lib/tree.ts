@@ -221,6 +221,24 @@ export function needsAttention(it: Item, now: Day): boolean {
   return d !== null && d <= now;
 }
 
+/**
+ * The order of To do. A due date outranks a planned (working on) date: what is due today or
+ * overdue comes first, earliest due first; then what is planned for today or earlier; then the
+ * other dated tasks, earliest day first; then the rest. Within each group a task with a due date
+ * comes before one without, the earlier due date first.
+ */
+export function todoOrder(now: Day): (a: Item, b: Item) => number {
+  const due = (it: Item) => !!it.end && it.end <= now;
+  const rank = (it: Item) => (due(it) ? 0 : needsAttention(it, now) ? 1 : 2);
+  const day = (it: Item) => (due(it) ? it.end : attentionDay(it)) ?? '9999';
+  return (a, b) =>
+    rank(a) - rank(b) ||
+    day(a).localeCompare(day(b)) ||
+    (a.end ?? '9999').localeCompare(b.end ?? '9999') ||
+    a.sort - b.sort ||
+    a.createdAt.localeCompare(b.createdAt);
+}
+
 /** New dates for a repeating task once the current occurrence is done. */
 export function rollForward(it: Item, now: Day): Pick<Item, 'start' | 'end' | 'planned'> {
   if (!it.repeat) return { start: it.start, end: it.end, planned: it.planned };

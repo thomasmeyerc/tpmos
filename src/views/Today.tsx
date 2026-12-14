@@ -3,7 +3,7 @@ import { Empty, QuickAdd } from '../components/bits';
 import { MovePicker } from '../components/MovePicker';
 import { RowList, TaskRow } from '../components/TaskRow';
 import { dayOf, today } from '../lib/dates';
-import { attentionDay, isHabit, needsAttention, parentOf, todoTasks } from '../lib/tree';
+import { isHabit, needsAttention, parentOf, todoOrder, todoTasks } from '../lib/tree';
 import type { Item } from '../lib/types';
 import { store, useData, useSettings } from '../state';
 import { ViewHead } from '../components/ViewHead';
@@ -28,7 +28,8 @@ const isGoalTask = (ix: Parameters<typeof parentOf>[0], t: Item) => parentOf(ix,
  * To do: one plain list of every open task, with a field to add a new one and a
  * box to tick each off. Tasks for the pyramid and chores share the list; habits have their own
  * view. The tasks the badge counts (planned or due by today) are on top and marked in the same
- * colour, then the other dated tasks, earliest day first, then the rest.
+ * colour, what is due before what is only planned; then the other dated tasks, earliest day
+ * first, then the rest.
  */
 export function Today() {
   const { ix } = useData();
@@ -48,13 +49,7 @@ export function Today() {
 
   const open = useMemo(
     () =>
-      todoTasks(ix).sort(
-        (a, b) =>
-          Number(needsAttention(b, now)) - Number(needsAttention(a, now)) ||
-          (attentionDay(a) ?? '9999').localeCompare(attentionDay(b) ?? '9999') ||
-          a.sort - b.sort ||
-          a.createdAt.localeCompare(b.createdAt),
-      ),
+      todoTasks(ix).sort(todoOrder(now)),
     [ix, now],
   );
   const goals = open.filter((t) => isGoalTask(ix, t));

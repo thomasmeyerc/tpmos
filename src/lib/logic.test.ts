@@ -15,6 +15,7 @@ import {
   progress,
   rollForward,
   roots,
+  todoOrder,
   todoTasks,
   visibleRows,
 } from './tree';
@@ -177,6 +178,30 @@ describe('today', () => {
     mk('someday', {});
     const now_ = todoTasks(store.ix).filter((t) => needsAttention(t, now)).map((t) => t.title).sort();
     expect(now_).toEqual(['carried', 'due', 'late', 'planned']);
+  });
+
+  it('ranks a due date above a planned date on To do', () => {
+    const { store } = device();
+    const now = today();
+    const mk = (title: string, patch: Partial<Item>) => store.createItem({ title, parentId: null, ...patch });
+    mk('carried', { planned: addDays(now, -5) });
+    mk('planned', { planned: now });
+    mk('planned, due Fri', { planned: now, end: addDays(now, 4) });
+    mk('due', { end: now });
+    mk('late', { end: addDays(now, -1) });
+    mk('due, planned earlier', { planned: addDays(now, -3), end: now });
+    mk('soon', { planned: addDays(now, 3) });
+    mk('someday', {});
+    expect(todoTasks(store.ix).sort(todoOrder(now)).map((t) => t.title)).toEqual([
+      'late',
+      'due',
+      'due, planned earlier',
+      'carried',
+      'planned, due Fri',
+      'planned',
+      'soon',
+      'someday',
+    ]);
   });
 
   it('lists open tasks from every branch, and unplaced ones, but not those under something dropped', () => {
