@@ -191,14 +191,16 @@ describe('today', () => {
     mk('late', { end: addDays(now, -1) });
     mk('due, planned earlier', { planned: addDays(now, -3), end: now });
     mk('soon', { planned: addDays(now, 3) });
+    mk('due later', { planned: addDays(now, 1), end: addDays(now, 10) });
     mk('someday', {});
     expect(todoTasks(store.ix).sort(todoOrder(now)).map((t) => t.title)).toEqual([
       'late',
-      'due',
       'due, planned earlier',
-      'carried',
+      'due',
       'planned, due Fri',
+      'carried',
       'planned',
+      'due later',
       'soon',
       'someday',
     ]);
